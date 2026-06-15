@@ -54,7 +54,7 @@ export class PwaUpdateService {
     if (this.updatePromptOpen) return;
 
     this.updatePromptOpen = true;
-    const ref = this.snack.open('Une nouvelle version de LudoBox est disponible.', 'Mettre a jour', {
+    const ref = this.snack.open('Une nouvelle version de AssosJeu est disponible.', 'Mettre a jour', {
       duration: 0,
       verticalPosition: 'bottom',
       panelClass: ['snack-info'],

@@ -1,6 +1,6 @@
 {
-  "name": "LudoBox",
-  "short_name": "LudoBox",
+  "name": "AssosJeu",
+  "short_name": "AssosJeu",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

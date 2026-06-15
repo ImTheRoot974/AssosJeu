@@ -97,7 +97,7 @@ export class FcmService {
     this.messageUnsub?.();
     this.messageUnsub = runInInjectionContext(this.injector, () => {
       return onMessage(this.messaging, (payload) => {
-        const title = payload.notification?.title || 'Notification LudoBox';
+        const title = payload.notification?.title || 'Notification AssosJeu';
         const body = payload.notification?.body || '';
         const ref = this.snack.open(body ? `${title} - ${body}` : title, 'Ouvrir', {
           duration: 6500,

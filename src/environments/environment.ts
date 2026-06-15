@@ -1,14 +1,15 @@
 export const environment = {
   production: false,
   firebase: {
-    apiKey: 'AIzaSyC5UAx5NxX5RkxaQcz8-aRxuyyiy1qry0k',
-    authDomain: 'ludobox-31.firebaseapp.com',
-    projectId: 'ludobox-31',
-    storageBucket: 'ludobox-31.firebasestorage.app',
-    messagingSenderId: '579442445115',
-    appId: '1:579442445115:web:17b4a0a66858c4979e051e',
-    measurementId: 'G-TJK43ZXE3H',
+    apiKey: 'AIzaSyA-ZUvYqL1EtQatSCQYuKnjY41Iy-olsaw',
+    authDomain: 'assosjeu.firebaseapp.com',
+    projectId: 'assosjeu',
+    storageBucket: 'assosjeu.firebasestorage.app',
+    messagingSenderId: '903867766508',
+    appId: '1:903867766508:web:51c39a7b1dcfe931c437c9',
+    measurementId: 'G-ENL32RC7XX',
+    // Clé publique Web Push (VAPID). La clé privée reste côté serveur (jamais ici).
     vapidKey:
-      'BNzfRyiIkj02cUa-TOa4MZ-c-5Mz3cHF2p-KPJLgIcNInzWYJvLFziyacRRo14OsoM-QIkLCfiLKmh-SuxPR91I',
+      'BM-41aqiH0jzxeOOxk42ujDv7krxZgcpPGZE9DJXnc2ZquToLlxtQE-N1xZnXRNQoEE8m1S-cQ5t2wiFT5ch-uQ',
   },
 };

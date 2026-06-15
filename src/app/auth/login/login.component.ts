@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { MaterialModule } from '../../shared/material/material.module';
 import { OperationLoaderComponent } from '../../shared/operation-loader/operation-loader.component';
 
-type AuthMode = 'login' | 'register' | 'reset';
+type AuthMode = 'login' | 'reset';
 
 @Component({
   selector: 'app-login',
@@ -18,9 +18,7 @@ export class LoginComponent implements OnInit {
   mode: AuthMode = 'login';
   email = '';
   password = '';
-  confirmPassword = '';
   showPassword = false;
-  showConfirmPassword = false;
   errorMessage = '';
   successMessage = '';
   isBusy = signal(false);
@@ -38,30 +36,22 @@ export class LoginComponent implements OnInit {
   }
 
   get title(): string {
-    if (this.mode === 'register') return 'Créer un compte';
-    if (this.mode === 'reset') return 'Mot de passe oublié';
-    return 'Connexion';
+    return this.mode === 'reset' ? 'Mot de passe oublié' : 'Connexion';
   }
 
   get subtitle(): string {
-    if (this.mode === 'register') return 'Crée ton espace pour retrouver ta ludothèque partout.';
     if (this.mode === 'reset')
-      return 'Entre ton email et Firebase t’enverra un lien de réinitialisation.';
-    return 'Connecte-toi pour gérer tes jeux, prêts et retours.';
+      return 'Entre ton email : tu recevras un lien pour définir ou réinitialiser ton mot de passe.';
+    return 'Connecte-toi avec l’email fourni par l’administrateur.';
   }
 
   get submitLabel(): string {
-    if (this.mode === 'register') return 'Créer le compte';
-    if (this.mode === 'reset') return 'Envoyer le lien';
-    return 'Se connecter';
+    return this.mode === 'reset' ? 'Envoyer le lien' : 'Se connecter';
   }
 
   get canSubmit(): boolean {
     const emailOk = !!this.email.trim();
     if (this.mode === 'reset') return emailOk;
-    if (this.mode === 'register') {
-      return emailOk && this.password.length >= 6 && this.password === this.confirmPassword;
-    }
     return emailOk && !!this.password;
   }
 
@@ -70,7 +60,6 @@ export class LoginComponent implements OnInit {
     this.errorMessage = '';
     this.successMessage = '';
     this.password = '';
-    this.confirmPassword = '';
   }
 
   async submit(): Promise<void> {
@@ -81,37 +70,15 @@ export class LoginComponent implements OnInit {
     this.setBusy(this.mode === 'reset' ? 'Envoi du lien...' : 'Connexion en cours...');
 
     try {
-      if (this.mode === 'register') {
-        await this.auth.register(this.email, this.password);
-        await this.navigateAfterAuth();
-        return;
-      }
-
       if (this.mode === 'reset') {
         await this.auth.resetPassword(this.email);
-        this.successMessage = 'Email de réinitialisation envoyé.';
         this.setMode('login');
-        this.successMessage = 'Email de réinitialisation envoyé.';
+        this.successMessage =
+          'Si un compte existe pour cet email, un lien vient d’être envoyé.';
         return;
       }
 
       await this.auth.login(this.email, this.password);
-      await this.navigateAfterAuth();
-    } catch (e) {
-      this.errorMessage = this.toErrorMessage(e);
-    } finally {
-      this.isBusy.set(false);
-    }
-  }
-
-  async loginWithGoogle(): Promise<void> {
-    if (this.isBusy()) return;
-    this.errorMessage = '';
-    this.successMessage = '';
-    this.setBusy('Connexion Google...');
-
-    try {
-      await this.auth.loginWithGoogle();
       await this.navigateAfterAuth();
     } catch (e) {
       this.errorMessage = this.toErrorMessage(e);
@@ -140,14 +107,10 @@ export class LoginComponent implements OnInit {
       case 'auth/wrong-password':
       case 'auth/invalid-credential':
         return 'Email ou mot de passe incorrect.';
-      case 'auth/email-already-in-use':
-        return 'Un compte existe déjà avec cet email.';
-      case 'auth/weak-password':
-        return 'Le mot de passe doit contenir au moins 6 caractères.';
-      case 'auth/popup-closed-by-user':
-        return 'Connexion Google annulée.';
-      case 'auth/popup-blocked':
-        return 'Le navigateur a bloqué la fenêtre Google.';
+      case 'auth/user-disabled':
+        return 'Ce compte est désactivé. Contacte un administrateur.';
+      case 'auth/too-many-requests':
+        return 'Trop de tentatives. Réessaie plus tard.';
       default:
         return 'Impossible de finaliser l’authentification.';
     }

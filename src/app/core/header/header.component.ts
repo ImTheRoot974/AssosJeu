@@ -3,13 +3,7 @@ import { Auth, Unsubscribe, User } from '@angular/fire/auth';
 import { FcmService } from '../notifications/fcm.service';
 import { Router, RouterLink } from '@angular/router';
 import { MaterialModule } from '../../shared/material/material.module';
-import { MatDialog } from '@angular/material/dialog';
-import { ScanModeComponent } from '../../features/scan/mode/scan-mode.component';
-import { ScanMode } from '../../shared/model/scanMode.model';
-import { ScanChoiceDialogComponent } from '../../features/scan/choice/scan-choice-dialog.component';
 import { APP_VERSION } from '../app-version';
-import { GamesService } from '../../services/games.service';
-import { LoansService } from '../../services/loans.service';
 import { ConnectivityService } from '../connectivity.service';
 
 @Component({
@@ -19,24 +13,19 @@ import { ConnectivityService } from '../connectivity.service';
   styleUrls: ['./header.component.scss'],
 })
 export class HeaderComponent implements OnInit, OnDestroy {
-  private dialog = inject(MatDialog);
   readonly connectivity = inject(ConnectivityService);
 
   isLoggedIn = false;
-  canManageCatalog = false;
+  isAdmin = false;
   user: User | null = null;
   avatarBroken = false;
-  lateLoansCount = 0;
   readonly appVersion = APP_VERSION;
   private unsub?: Unsubscribe;
-  private unsubLate?: () => void;
 
   constructor(
     private auth: Auth,
     private fcm: FcmService,
     private router: Router,
-    private games: GamesService,
-    private loans: LoansService,
   ) {}
 
   ngOnInit() {
@@ -47,50 +36,28 @@ export class HeaderComponent implements OnInit, OnDestroy {
       this.user = u;
       this.avatarBroken = false;
       this.isLoggedIn = !!u;
-      this.canManageCatalog = false;
-      this.lateLoansCount = 0;
-      this.unsubLate?.();
-      this.unsubLate = undefined;
+      this.isAdmin = false;
 
       if (u) {
         await this.fcm.init();
+        // Le rôle admin est porté par un custom claim Firebase (défini côté Cloud Function).
         try {
-          this.canManageCatalog = await this.games.canManageCatalog();
+          const token = await u.getIdTokenResult();
+          this.isAdmin = token.claims['admin'] === true;
         } catch {
-          this.canManageCatalog = false;
+          this.isAdmin = false;
         }
-        this.unsubLate = this.loans.watchLateLoansCount(u.uid, (count) => {
-          this.lateLoansCount = count;
-        });
       }
     });
   }
 
   ngOnDestroy(): void {
     this.unsub?.();
-    this.unsubLate?.();
   }
 
   async logout() {
     await this.auth.signOut();
     this.router.navigateByUrl('/login');
-  }
-
-  openScan(): void {
-    const ref = this.dialog.open(ScanChoiceDialogComponent, {
-      width: '360px',
-      height: '300px',
-      autoFocus: false,
-    });
-    ref.afterClosed().subscribe((mode: ScanMode | undefined) => {
-      if (!mode) return;
-      // Ouvre la dialog de scan en passant le mode
-      this.dialog.open(ScanModeComponent, {
-        width: '520px',
-        autoFocus: false,
-        data: { mode },
-      });
-    });
   }
 
   get displayName(): string {
@@ -106,7 +73,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
 
   get initials(): string {
-    const source = this.user?.displayName || this.user?.email || 'LB';
+    const source = this.user?.displayName || this.user?.email || 'AJ';
     return source
       .split(/[ .@_-]+/)
       .filter(Boolean)

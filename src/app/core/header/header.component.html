@@ -4,7 +4,7 @@
       <button mat-icon-button routerLink="/"><mat-icon>home</mat-icon></button>
     </div>
     <div class="header-title">
-      <span>LudoBox</span>
+      <span>AssosJeu</span>
     </div>
     @if (!isLoggedIn) {
       <div class="header-actions">
@@ -22,23 +22,10 @@
       <div class="header-actions">
         <button
           mat-icon-button
-          (click)="openScan()"
-          aria-label="Scanner"
-          matTooltip="Scanner"
-          [disabled]="!connectivity.online()"
-        >
-          <mat-icon>qr_code_scanner</mat-icon>
-        </button>
-        <button
-          mat-icon-button
           class="profile-trigger"
           [matMenuTriggerFor]="profileMenu"
           aria-label="Ouvrir le profil"
           matTooltip="Profil"
-          [matBadge]="lateLoansCount > 0 ? lateLoansCount : null"
-          matBadgeColor="warn"
-          matBadgeSize="small"
-          [matBadgeHidden]="lateLoansCount === 0"
         >
           @if (avatarUrl) {
             <img class="avatar" [src]="avatarUrl" alt="" (error)="onAvatarError()" />
@@ -48,23 +35,14 @@
         </button>
 
         <mat-menu #profileMenu="matMenu">
-          @if (lateLoansCount > 0) {
-            <button mat-menu-item routerLink="/profile" class="late-loans-menu-item">
-              <mat-icon color="warn">notifications_active</mat-icon>
-              <span>{{
-                lateLoansCount === 1 ? '1 prêt en retard' : lateLoansCount + ' prêts en retard'
-              }}</span>
-            </button>
-            <mat-divider></mat-divider>
-          }
           <button mat-menu-item routerLink="/profile">
             <mat-icon>account_circle</mat-icon>
             <span>{{ displayName }}</span>
           </button>
-          @if (canManageCatalog) {
-            <button mat-menu-item routerLink="/admin/catalog">
+          @if (isAdmin) {
+            <button mat-menu-item routerLink="/admin/users">
               <mat-icon>admin_panel_settings</mat-icon>
-              <span>Gestion admin</span>
+              <span>Gestion des comptes</span>
             </button>
           }
           <button mat-menu-item (click)="logout()">

@@ -65,7 +65,7 @@ self.addEventListener('notificationclick', function (event) {
         includeUncontrolled: true,
       });
 
-      // Onglet / fenetre LudoBox deja ouvert => focus + delegation au Router Angular.
+      // Onglet / fenetre AssosJeu deja ouvert => focus + delegation au Router Angular.
       for (const client of allClients) {
         let clientUrl;
         try {

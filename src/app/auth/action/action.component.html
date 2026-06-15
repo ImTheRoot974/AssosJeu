@@ -1,0 +1,87 @@
+<section class="auth-page">
+  <div class="auth-panel">
+    <header>
+      <div class="brand-mark">
+        <mat-icon>casino</mat-icon>
+      </div>
+      <div>
+        <p class="eyebrow">AssosJeu</p>
+        <h1>Définir mon mot de passe</h1>
+      </div>
+    </header>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="subtitle">Vérification du lien…</p>
+      }
+
+      @case ('form') {
+        <p class="subtitle">Compte : <strong>{{ email() }}</strong></p>
+        <form (ngSubmit)="submit()">
+          <mat-form-field appearance="outline">
+            <mat-label>Nouveau mot de passe</mat-label>
+            <mat-icon matPrefix>lock</mat-icon>
+            <input
+              matInput
+              [type]="showPassword ? 'text' : 'password'"
+              [(ngModel)]="password"
+              name="password"
+              autocomplete="new-password"
+              required
+            />
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              [attr.aria-label]="showPassword ? 'Masquer' : 'Afficher'"
+              (click)="showPassword = !showPassword"
+            >
+              <mat-icon>{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Confirmer le mot de passe</mat-label>
+            <mat-icon matPrefix>lock_reset</mat-icon>
+            <input
+              matInput
+              [type]="showPassword ? 'text' : 'password'"
+              [(ngModel)]="confirmPassword"
+              name="confirmPassword"
+              autocomplete="new-password"
+              required
+            />
+          </mat-form-field>
+
+          @if (password && password.length < 8) {
+            <p class="field-hint error">8 caractères minimum.</p>
+          }
+          @if (confirmPassword && password !== confirmPassword) {
+            <p class="field-hint error">Les mots de passe ne correspondent pas.</p>
+          }
+
+          <button mat-flat-button color="primary" type="submit" [disabled]="!canSubmit">
+            Valider
+          </button>
+        </form>
+      }
+
+      @case ('done') {
+        <p class="message success">Mot de passe défini ! Tu peux maintenant te connecter.</p>
+        <button mat-flat-button color="primary" (click)="goToLogin()">Se connecter</button>
+      }
+
+      @case ('error') {
+        <p class="message error">{{ errorMessage() }}</p>
+        <button mat-stroked-button (click)="goToLogin()">Retour à la connexion</button>
+      }
+
+      @case ('unsupported') {
+        <p class="message error">Lien non reconnu.</p>
+        <button mat-stroked-button (click)="goToLogin()">Retour à la connexion</button>
+      }
+    }
+  </div>
+
+  <app-operation-loader [show]="isBusy()" message="Enregistrement..."></app-operation-loader>
+</section>

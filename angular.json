@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "ludobox": {
+    "assosjeu": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -65,10 +65,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "ludobox:build:production"
+              "buildTarget": "assosjeu:build:production"
             },
             "development": {
-              "buildTarget": "ludobox:build:development"
+              "buildTarget": "assosjeu:build:development"
             }
           },
           "defaultConfiguration": "development"

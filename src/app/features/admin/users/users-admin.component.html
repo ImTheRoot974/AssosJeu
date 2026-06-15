@@ -1,0 +1,82 @@
+<section class="users-admin">
+  <h1>Gestion des comptes</h1>
+
+  <mat-card class="create-card">
+    <h2>Créer un compte</h2>
+    <p class="hint">
+      L’utilisateur recevra un email pour définir son mot de passe à la première connexion.
+    </p>
+    <form (ngSubmit)="createUser()" class="create-form">
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" name="email" [(ngModel)]="newEmail" required />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Nom (optionnel)</mat-label>
+        <input matInput type="text" name="displayName" [(ngModel)]="newDisplayName" />
+      </mat-form-field>
+      <mat-checkbox name="isAdmin" [(ngModel)]="newIsAdmin">Administrateur</mat-checkbox>
+      <button mat-flat-button color="primary" type="submit" [disabled]="!canCreate">
+        Créer le compte
+      </button>
+    </form>
+  </mat-card>
+
+  <div class="list-header">
+    <h2>Comptes ({{ users().length }})</h2>
+    <button mat-icon-button (click)="refresh()" aria-label="Rafraîchir" matTooltip="Rafraîchir">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </div>
+
+  <div class="user-list">
+    @for (u of users(); track u.uid) {
+      <mat-card class="user-row" [class.disabled]="u.disabled">
+        <div class="user-info">
+          <div class="user-email">
+            {{ u.email }}
+            @if (u.admin) {
+              <span class="chip admin">admin</span>
+            }
+            @if (u.disabled) {
+              <span class="chip off">désactivé</span>
+            }
+          </div>
+          @if (u.displayName) {
+            <div class="user-name">{{ u.displayName }}</div>
+          }
+          <div class="user-meta">
+            Dernière connexion : {{ u.lastSignIn || 'jamais' }}
+          </div>
+        </div>
+        <div class="user-actions">
+          <button mat-icon-button [matMenuTriggerFor]="menu" aria-label="Actions">
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #menu="matMenu">
+            <button mat-menu-item (click)="resendEmail(u)">
+              <mat-icon>mail</mat-icon>
+              <span>Renvoyer l’email de mot de passe</span>
+            </button>
+            <button mat-menu-item (click)="toggleAdmin(u)">
+              <mat-icon>admin_panel_settings</mat-icon>
+              <span>{{ u.admin ? 'Retirer admin' : 'Rendre admin' }}</span>
+            </button>
+            <button mat-menu-item (click)="toggleDisabled(u)">
+              <mat-icon>{{ u.disabled ? 'lock_open' : 'block' }}</mat-icon>
+              <span>{{ u.disabled ? 'Réactiver' : 'Désactiver' }}</span>
+            </button>
+            <button mat-menu-item (click)="deleteUser(u)">
+              <mat-icon color="warn">delete</mat-icon>
+              <span>Supprimer</span>
+            </button>
+          </mat-menu>
+        </div>
+      </mat-card>
+    } @empty {
+      <p class="empty">Aucun compte.</p>
+    }
+  </div>
+
+  <app-operation-loader [show]="busy()" [message]="busyMessage()"></app-operation-loader>
+</section>

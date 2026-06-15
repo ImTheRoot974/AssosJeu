@@ -16,6 +16,7 @@ import { MatBadgeModule } from '@angular/material/badge';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 
 const MODS = [
   MatToolbarModule,
@@ -35,6 +36,7 @@ const MODS = [
   MatDatepickerModule,
   MatNativeDateModule,
   MatDividerModule,
+  MatCheckboxModule,
 ];
 
 @NgModule({ exports: MODS })

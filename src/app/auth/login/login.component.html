@@ -5,20 +5,11 @@
         <mat-icon>casino</mat-icon>
       </div>
       <div>
-        <p class="eyebrow">LudoBox</p>
+        <p class="eyebrow">AssosJeu</p>
         <h1>{{ title }}</h1>
         <p class="subtitle">{{ subtitle }}</p>
       </div>
     </header>
-
-    @if (mode !== 'reset') {
-    <button mat-stroked-button type="button" class="google-button" [disabled]="isBusy()" (click)="loginWithGoogle()">
-      <mat-icon>account_circle</mat-icon>
-      Continuer avec Google
-    </button>
-
-    <div class="separator"><span>ou</span></div>
-    }
 
     <form (ngSubmit)="submit()" #authForm="ngForm">
       <mat-form-field appearance="outline">
@@ -36,7 +27,7 @@
           [type]="showPassword ? 'text' : 'password'"
           [(ngModel)]="password"
           name="password"
-          [autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
+          autocomplete="current-password"
           required
         />
         <button
@@ -49,33 +40,6 @@
           <mat-icon>{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
         </button>
       </mat-form-field>
-      }
-
-      @if (mode === 'register') {
-      <mat-form-field appearance="outline">
-        <mat-label>Confirmer le mot de passe</mat-label>
-        <mat-icon matPrefix>lock_reset</mat-icon>
-        <input
-          matInput
-          [type]="showConfirmPassword ? 'text' : 'password'"
-          [(ngModel)]="confirmPassword"
-          name="confirmPassword"
-          autocomplete="new-password"
-          required
-        />
-        <button
-          mat-icon-button
-          matSuffix
-          type="button"
-          [attr.aria-label]="showConfirmPassword ? 'Masquer la confirmation' : 'Afficher la confirmation'"
-          (click)="showConfirmPassword = !showConfirmPassword"
-        >
-          <mat-icon>{{ showConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
-        </button>
-      </mat-form-field>
-      @if (confirmPassword && password !== confirmPassword) {
-      <p class="field-hint error">Les mots de passe ne correspondent pas.</p>
-      }
       }
 
       @if (errorMessage) {
@@ -93,7 +57,6 @@
     <footer>
       @if (mode === 'login') {
       <button mat-button type="button" (click)="setMode('reset')">Mot de passe oublié</button>
-      <button mat-button type="button" (click)="setMode('register')">Créer un compte</button>
       } @else {
       <button mat-button type="button" (click)="setMode('login')">Revenir à la connexion</button>
       }

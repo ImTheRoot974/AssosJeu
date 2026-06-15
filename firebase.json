@@ -23,7 +23,7 @@
     "ui": { "enabled": true }
   },
   "hosting": {
-    "public": "dist/ludobox/browser",
+    "public": "dist/assosjeu/browser",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "headers": [
       {
