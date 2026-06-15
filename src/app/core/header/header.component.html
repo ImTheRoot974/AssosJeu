@@ -1,0 +1,87 @@
+<mat-toolbar color="primary">
+  <div class="header-row">
+    <div class="header-left">
+      <button mat-icon-button routerLink="/"><mat-icon>home</mat-icon></button>
+    </div>
+    <div class="header-title">
+      <span>LudoBox</span>
+    </div>
+    @if (!isLoggedIn) {
+      <div class="header-actions">
+        <button
+          mat-icon-button
+          routerLink="/login"
+          aria-label="Se connecter"
+          matTooltip="Se connecter"
+        >
+          <mat-icon>login</mat-icon>
+          <span class="sr-only">Se connecter</span>
+        </button>
+      </div>
+    } @else {
+      <div class="header-actions">
+        <button
+          mat-icon-button
+          (click)="openScan()"
+          aria-label="Scanner"
+          matTooltip="Scanner"
+          [disabled]="!connectivity.online()"
+        >
+          <mat-icon>qr_code_scanner</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          class="profile-trigger"
+          [matMenuTriggerFor]="profileMenu"
+          aria-label="Ouvrir le profil"
+          matTooltip="Profil"
+          [matBadge]="lateLoansCount > 0 ? lateLoansCount : null"
+          matBadgeColor="warn"
+          matBadgeSize="small"
+          [matBadgeHidden]="lateLoansCount === 0"
+        >
+          @if (avatarUrl) {
+            <img class="avatar" [src]="avatarUrl" alt="" (error)="onAvatarError()" />
+          } @else {
+            <span class="avatar initials">{{ initials }}</span>
+          }
+        </button>
+
+        <mat-menu #profileMenu="matMenu">
+          @if (lateLoansCount > 0) {
+            <button mat-menu-item routerLink="/profile" class="late-loans-menu-item">
+              <mat-icon color="warn">notifications_active</mat-icon>
+              <span>{{
+                lateLoansCount === 1 ? '1 prêt en retard' : lateLoansCount + ' prêts en retard'
+              }}</span>
+            </button>
+            <mat-divider></mat-divider>
+          }
+          <button mat-menu-item routerLink="/profile">
+            <mat-icon>account_circle</mat-icon>
+            <span>{{ displayName }}</span>
+          </button>
+          @if (canManageCatalog) {
+            <button mat-menu-item routerLink="/admin/catalog">
+              <mat-icon>admin_panel_settings</mat-icon>
+              <span>Gestion admin</span>
+            </button>
+          }
+          <button mat-menu-item (click)="logout()">
+            <mat-icon>logout</mat-icon>
+            <span>Se déconnecter</span>
+          </button>
+          <div class="version-menu-item" aria-label="Version de l'application">
+            Version {{ appVersion }}
+          </div>
+        </mat-menu>
+      </div>
+    }
+  </div>
+</mat-toolbar>
+@if (!connectivity.online()) {
+  <div class="offline-banner">
+    <mat-icon>cloud_off</mat-icon>
+    <span>Mode hors ligne — consultation uniquement</span>
+  </div>
+}

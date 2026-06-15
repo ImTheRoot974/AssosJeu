@@ -1,0 +1,83 @@
+@if (game) {
+  <div class="wrap">
+    @if(!editMode){
+    <div class="rowFlex">
+      <app-game-display
+        [game]="game"
+        [hasActiveLoan]="isOwner ? hasActiveLoan() : null"
+        [activeLoan]="isOwner ? activeLoan : null"
+        [loanHistory]="isOwner ? loanHistory : []"
+        [showStatus]="isOwner"
+        [showHistory]="isOwner"
+        [isBusy]="isBusy()"
+        [busyMessage]="busyMessage()"
+        (loan)="loan()"
+        (extendLoan)="extendLoan()"
+        (returnNow)="returnNow()"
+      >
+        @if (!friendUid) {
+        <ng-container gameDisplayAction>
+          <button
+            class="detail-edit-button"
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="game.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+            [matTooltip]="game.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+            [disabled]="isBusy() || !connectivity.online()"
+            (click)="toggleFavorite()"
+          >
+            <mat-icon>{{ game.favorite ? 'star' : 'star_border' }}</mat-icon>
+          </button>
+        </ng-container>
+        }
+        @if (!friendUid) {
+        <ng-container gameDisplayAction>
+          <button
+            class="detail-edit-button detail-delete-button"
+            mat-icon-button
+            type="button"
+            aria-label="Supprimer le jeu de ma bibliotheque"
+            matTooltip="Supprimer de ma bibliotheque"
+            [disabled]="isBusy() || !connectivity.online()"
+            (click)="deleteGame()"
+          >
+            <mat-icon>delete_outline</mat-icon>
+          </button>
+        </ng-container>
+        }
+        @if (!friendUid && !game.catalogId) {
+        <ng-container gameDisplayAction>
+          <button
+            class="detail-edit-button"
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="editMode ? 'Revenir a la fiche' : 'Modifier le jeu'"
+            [matTooltip]="editMode ? 'Revenir a la fiche' : 'Modifier le jeu'"
+            [disabled]="isBusy() || !connectivity.online()"
+            (click)="editMode = !editMode"
+          >
+            <mat-icon>{{ editMode ? 'visibility' : 'edit' }}</mat-icon>
+          </button>
+        </ng-container>
+        }
+      </app-game-display>
+    </div>
+    }@else {
+    <div class="rowFlex">
+      <div class="flex">
+        <app-game-editor
+          [value]="game"
+          [submitLabel]="'Mise a jour'"
+          [title]="'Mise a jour du jeu'"
+          (valueChange)="onEditorChange($event)"
+          (save)="onEditorSave($event)"
+          (cancel)="editMode = false"
+        >
+        </app-game-editor>
+      </div>
+    </div>
+    }
+  </div>
+  }
+  
+  

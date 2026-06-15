@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function areFriends(uid) {
+      return isSignedIn()
+        && uid is string
+        && (
+          exists(/databases/$(database)/documents/friendships/$(request.auth.uid + '_' + uid)) ||
+          exists(/databases/$(database)/documents/friendships/$(uid + '_' + request.auth.uid))
+        );
+    }
+
+    function canReadOwnerData(ownerUid) {
+      return isSignedIn()
+        && ownerUid is string
+        && (ownerUid == request.auth.uid || areFriends(ownerUid));
+    }
+
+    function isCatalogAdmin() {
+      return isSignedIn()
+        && (
+          request.auth.token.admin == true ||
+          request.auth.token.catalogAdmin == true ||
+          exists(/databases/$(database)/documents/catalogAdmins/$(request.auth.uid))
+        );
+    }
+
+    // --- USERS ---
+    match /users/{uid} {
+      function validUserWrite() {
+        return request.resource.data.keys().hasOnly([
+            'uid','displayName','email','photoURL','fcmTokens','updatedAt'
+          ])
+          && request.resource.data.uid == uid
+          && (!('displayName' in request.resource.data) || request.resource.data.displayName is string || request.resource.data.displayName == null)
+          && (!('email' in request.resource.data) || request.resource.data.email is string || request.resource.data.email == null)
+          && (!('photoURL' in request.resource.data) || request.resource.data.photoURL is string || request.resource.data.photoURL == null)
+          && (!('fcmTokens' in request.resource.data) || request.resource.data.fcmTokens is list);
+      }
+
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(uid) && validUserWrite();
+      allow delete: if false;
+    }
+
+    // --- GAMES ---
+    match /games/{gameId} {
+      function validGameCreate() {
+        return request.resource.data.keys().hasAll(['ownerUid','catalogId','favorite'])
+          && request.resource.data.keys().hasOnly([
+            'ownerUid','catalogId','ean','favorite','createdAt','updatedAt'
+          ])
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.catalogId is string
+          && request.resource.data.favorite is bool
+          && exists(/databases/$(database)/documents/gameCatalog/$(request.resource.data.catalogId));
+      }
+
+      function validGameUpdate() {
+        return request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.catalogId == resource.data.catalogId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favorite','updatedAt']);
+      }
+
+      allow create: if isSignedIn()
+        && validGameCreate();
+
+      allow read: if canReadOwnerData(resource.data.ownerUid);
+
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && validGameUpdate();
+
+      // Suppression via Cloud Function deleteUserGame pour garantir la cascade prêts/locks.
+      allow delete: if false;
+    }
+
+    // --- GAME CATALOG ---
+    match /gameCatalog/{catalogId} {
+      allow get: if isSignedIn();
+      allow list: if isCatalogAdmin();
+      // Catalog writes go through Cloud Functions/Admin SDK for now.
+      allow write: if false;
+    }
+
+    // Server-managed allowlist for catalog administrators.
+    match /catalogAdmins/{uid} {
+      allow read, write: if false;
+    }
+
+    // --- ACTIVE LOANS ---
+    // DocId = ownerUid_gameId, for example "uid123_gameABC".
+    match /activeLoans/{lockId} {
+      function isOwnerLockId() {
+        return isSignedIn() && lockId.matches('^' + request.auth.uid + '_.*$');
+      }
+
+      function validActiveLoanCreate() {
+        return request.resource.data.keys().hasAll(['ownerUid','gameId','loanId','status','lockedAt']) &&
+              request.resource.data.keys().hasOnly(['ownerUid','gameId','loanId','status','lockedAt']) &&
+              request.resource.data.ownerUid is string &&
+              request.resource.data.gameId  is string &&
+              request.resource.data.loanId  is string &&
+              request.resource.data.status in ['ongoing'] &&
+              request.resource.data.lockedAt == request.time &&
+              lockId == (request.resource.data.ownerUid + '_' + request.resource.data.gameId) &&
+              exists(/databases/$(database)/documents/games/$(request.resource.data.gameId)) &&
+              get(/databases/$(database)/documents/games/$(request.resource.data.gameId)).data.ownerUid == request.auth.uid;
+      }
+
+      allow get: if isOwnerLockId()
+        || canReadOwnerData(resource.data.ownerUid);
+
+      allow list: if canReadOwnerData(resource.data.ownerUid);
+
+      allow create: if isSignedIn() &&
+                    request.resource.data.ownerUid == request.auth.uid &&
+                    validActiveLoanCreate() &&
+                    !exists(/databases/$(database)/documents/activeLoans/$(lockId));
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+                    resource.data.ownerUid == request.auth.uid &&
+                    get(/databases/$(database)/documents/loans/$(resource.data.loanId)).data.status == 'returned';
+    }
+
+    // --- FRIENDSHIPS ---
+    // DocId = uidA_uidB, users = [uidA, uidB].
+    match /friendships/{friendshipId} {
+      function isFriendMember() {
+        return isSignedIn() && request.auth.uid in resource.data.users;
+      }
+
+      allow read: if isFriendMember();
+      // Écritures via Cloud Function addFriendByUid uniquement.
+      allow create, update, delete: if false;
+    }
+
+    // --- FRIEND REQUESTS ---
+    // DocId = fromUid_toUid. Writes go through Cloud Functions only.
+    match /friendRequests/{requestId} {
+      function isRequestMember() {
+        return isSignedIn() && request.auth.uid in resource.data.users;
+      }
+
+      allow read: if isRequestMember();
+      allow create, update, delete: if false;
+    }
+
+    // --- LOANS ---
+    match /loans/{loanId} {
+      function validLoanCreate() {
+        return
+          request.resource.data.keys().hasAll([
+            'gameId','ownerUid','friendName','loanDate','dueDate','status'
+          ]) &&
+          request.resource.data.gameId is string &&
+          request.resource.data.ownerUid is string &&
+          request.resource.data.friendName is string &&
+          request.resource.data.loanDate == request.time &&
+          request.resource.data.dueDate is timestamp &&
+          request.resource.data.status in ['ongoing'] &&
+          request.resource.data.dueDate >= request.time &&
+          request.resource.data.keys().hasOnly([
+            'gameId','ownerUid','friendName','loanDate','dueDate','status'
+          ]) &&
+          exists(/databases/$(database)/documents/games/$(request.resource.data.gameId)) &&
+          get(/databases/$(database)/documents/games/$(request.resource.data.gameId)).data.ownerUid == request.auth.uid;
+      }
+
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && validLoanCreate()
+        && !exists(/databases/$(database)/documents/activeLoans/$(request.resource.data.ownerUid + '_' + request.resource.data.gameId));
+
+      // Loan history remains private to the owner.
+      allow read: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && validLoanUpdate();
+
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.status == 'returned';
+    }
+
+    function validLoanUpdate() {
+      let sameIdentity =
+        request.resource.data.gameId == resource.data.gameId &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.friendName == resource.data.friendName;
+
+      let dueDateOk =
+        request.resource.data.dueDate is timestamp;
+
+      let oldStatus = resource.data.status;
+      let newStatus = request.resource.data.status;
+
+      let statusOk =
+        (oldStatus == 'ongoing' && newStatus == 'returned') ||
+        (oldStatus == 'ongoing' && newStatus == 'ongoing') ||
+        (oldStatus == 'late' && newStatus in ['ongoing', 'late', 'returned']) ||
+        (oldStatus == 'returned' && newStatus == 'returned');
+
+      let returnedAtOk =
+        (newStatus != 'returned' && !('returnedAt' in request.resource.data)) ||
+        (newStatus == 'returned' && request.resource.data.returnedAt == request.time);
+
+      let loanDateFrozen =
+        request.resource.data.loanDate == resource.data.loanDate;
+
+      let allowedKeys =
+        request.resource.data.keys().hasOnly([
+          'gameId','ownerUid','friendName','loanDate','dueDate','status','returnedAt'
+        ]);
+
+      let dueDateNotInPast =
+        newStatus == 'returned' || request.resource.data.dueDate >= request.time;
+
+      return allowedKeys && sameIdentity && dueDateOk && statusOk && returnedAtOk && loanDateFrozen && dueDateNotInPast;
+    }
+  }
+}

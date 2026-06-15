@@ -1,0 +1,25 @@
+export type GameData = {
+  id: string;
+  ownerUid?: string;
+  catalogId?: string;
+  catalogSource?: string;
+  ean?: string;
+  url?: string[];
+  bggId?: string;
+  description?: string;
+  boxContents?: string[];
+  title?: string;
+  year?: number;
+  playersMin?: number;
+  playersMax?: number;
+  age?: string;
+  playtime?: string;
+  authors?: string[];
+  designers?: string[];
+  publishers?: string[];
+  images?: string[];
+  coverUrl?: string;
+  favorite?: boolean;
+  createdAt?: any;
+  updatedAt?: any;
+};

@@ -1,0 +1,198 @@
+<section class="profile-page">
+  <header class="profile-hero">
+    <div class="profile-identity">
+      @if (avatarUrl) {
+        <img [src]="avatarUrl" alt="" (error)="onAvatarError()" />
+      } @else {
+        <span>{{ initials }}</span>
+      }
+      <div>
+        <h1>{{ displayName }}</h1>
+        <p>{{ user?.email }}</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="profile-stats">
+    <div>
+      <mat-icon>casino</mat-icon>
+      <span>Jeux</span>
+      <strong>{{ games.length }}</strong>
+    </div>
+    <div>
+      <mat-icon>star</mat-icon>
+      <span>Favoris</span>
+      <strong>{{ favorites.length }}</strong>
+    </div>
+    <div>
+      <mat-icon>assignment_return</mat-icon>
+      <span>En prêt</span>
+      <strong>{{ activeLoans.length }}</strong>
+    </div>
+    <div>
+      <mat-icon>groups</mat-icon>
+      <span>Amis</span>
+      <strong>{{ friends.length }}</strong>
+    </div>
+  </section>
+
+  <section class="profile-grid">
+    <article class="panel friend-card">
+      <div class="panel-head">
+        <div>
+          <h2>Mon QR ami</h2>
+          <p>À scanner pour préparer l'ajout mutuel entre utilisateurs LudoBox.</p>
+        </div>
+        <mat-icon>qr_code_2</mat-icon>
+      </div>
+      <div class="qr-box" #qrHost></div>
+      <button mat-stroked-button type="button" (click)="copyFriendCode()">
+        <mat-icon>content_copy</mat-icon>
+        Copier le code
+      </button>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Jeux en prêt</h2>
+          <p>{{ activeLoans.length }} prêt(s) actif(s)</p>
+        </div>
+        <mat-icon>assignment_return</mat-icon>
+      </div>
+
+      @if (activeLoans.length) {
+        <div class="loan-list">
+          @for (loan of activeLoans; track loan.id) {
+            <a class="loan-row" [routerLink]="['/games', loan.gameId]">
+              <strong>{{ loan.game?.title || 'Jeu' }}</strong>
+              <span
+                >{{ loan.friendName || 'Ami' }} · retour prévu le
+                {{ formatDate(loan.dueDate) }}</span
+              >
+            </a>
+          }
+        </div>
+      } @else {
+        <p class="empty">Aucun jeu en prêt pour le moment.</p>
+      }
+    </article>
+
+    <article class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Amis</h2>
+          <p>{{ friends.length }} ami(s) LudoBox</p>
+        </div>
+        <button
+          mat-icon-button
+          type="button"
+          class="panel-icon-action"
+          aria-label="Ajouter un ami"
+          matTooltip="Ajouter un ami"
+          [disabled]="!connectivity.online()"
+          (click)="openFriendScanner()"
+        >
+          <mat-icon>person_add</mat-icon>
+        </button>
+      </div>
+
+      @if (incomingRequests.length || friends.length) {
+        <div class="friend-list">
+          @for (request of incomingRequests; track request.id) {
+            <div class="friend-row request-row">
+              @if (requestAvatarUrl(request); as avatar) {
+                <img [src]="avatar" alt="" (error)="onRequestAvatarError(request)" />
+              } @else {
+                <span>{{ requestInitials(request) }}</span>
+              }
+              <div>
+                <strong>{{ requestName(request) }}</strong>
+                <small>Souhaite t'ajouter en ami</small>
+              </div>
+              <div class="request-actions">
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="accept"
+                  aria-label="Accepter la demande"
+                  matTooltip="Accepter"
+                  [disabled]="isActionRunning() || !connectivity.online()"
+                  (click)="acceptRequest(request)"
+                >
+                  <mat-icon>check</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="decline"
+                  aria-label="Refuser la demande"
+                  matTooltip="Refuser"
+                  [disabled]="isActionRunning() || !connectivity.online()"
+                  (click)="declineRequest(request)"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+            </div>
+          }
+
+          @for (friend of friends; track friend.id) {
+            <div class="friend-row">
+              @if (friendAvatarUrl(friend); as avatar) {
+                <img [src]="avatar" alt="" (error)="onFriendAvatarError(friend)" />
+              } @else {
+                <span>{{ friendInitials(friend) }}</span>
+              }
+              <div>
+                <strong>{{ friendName(friend) }}</strong>
+                <small>{{ friend.profile?.email || 'Profil LudoBox' }}</small>
+              </div>
+              <button
+                mat-icon-button
+                type="button"
+                [routerLink]="['/friends', friend.friendUid, 'games']"
+                aria-label="Voir la ludotheque"
+                matTooltip="Voir la ludotheque"
+              >
+                <mat-icon>casino</mat-icon>
+              </button>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty">Scanne le QR ami d'un autre utilisateur pour l'ajouter ici.</p>
+      }
+    </article>
+
+    <article class="panel wide">
+      <div class="panel-head">
+        <div>
+          <h2>Favoris</h2>
+          <p>{{ favorites.length }} jeu(x) marqué(s)</p>
+        </div>
+        <mat-icon>star</mat-icon>
+      </div>
+
+      @if (favorites.length) {
+        <div class="favorite-grid">
+          @for (game of favorites; track game.id) {
+            <a class="favorite-card" [routerLink]="['/games', game.id]">
+              @if (mainImage(game)) {
+                <img [src]="mainImage(game)!" alt="" loading="lazy" />
+              } @else {
+                <div><mat-icon>casino</mat-icon></div>
+              }
+              <strong>{{ game.title || 'Sans titre' }}</strong>
+              <span>{{ game.year || 'Année ?' }}</span>
+            </a>
+          }
+        </div>
+      } @else {
+        <p class="empty">Ajoute une étoile sur tes fiches jeu pour les retrouver ici.</p>
+      }
+    </article>
+  </section>
+
+  <app-operation-loader [show]="loaderVisible()" [message]="loaderMessage()"></app-operation-loader>
+</section>

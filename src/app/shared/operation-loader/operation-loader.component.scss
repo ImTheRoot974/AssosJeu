@@ -1,0 +1,27 @@
+.operation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(246, 247, 249, 0.58);
+  backdrop-filter: blur(2px);
+}
+
+.operation-overlay > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  min-width: 180px;
+  padding: 1rem 1.15rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18);
+}
+
+.operation-overlay span {
+  color: rgba(0, 0, 0, 0.78);
+  font-size: 0.9rem;
+  font-weight: 700;
+}

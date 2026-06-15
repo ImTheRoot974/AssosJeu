@@ -1,0 +1,73 @@
+<div class="p-3">
+  <div class="rowFlex">
+    @if (scanning) {
+    <div class="scanner-preview">
+      <zxing-scanner
+        [enable]="scanning"
+        [autostart]="true"
+        [device]="selectedDevice"
+        [formats]="scannerFormats"
+        [videoConstraints]="videoConstraints"
+        [torch]="torchEnabled"
+        [tryHarder]="true"
+        [autofocusEnabled]="true"
+        [timeBetweenScans]="250"
+        [delayBetweenScanSuccess]="900"
+        previewFitMode="cover"
+        (scanSuccess)="onScanSuccess($event)"
+        (camerasFound)="onCamerasFound($event)"
+        (permissionResponse)="onPermissionResponse($event)"
+        (torchCompatible)="onTorchCompatible($event)"
+      ></zxing-scanner>
+      <div class="scan-frame" [class.scan-frame--success]="scanCaptured">
+        <span class="scan-frame__line"></span>
+      </div>
+      @if (scanCaptured) {
+      <div class="scan-feedback">
+        <mat-icon>check_circle</mat-icon>
+        <span>Code detecte</span>
+      </div>
+      }
+    </div>
+    }
+  </div>
+
+  @if (scanning && hasTorch) {
+  <div class="scan-actions">
+    <button
+      matMiniFab
+      color="primary"
+      (click)="toggleTorch()"
+      [attr.aria-label]="torchEnabled ? 'Eteindre la lampe' : 'Allumer la lampe'"
+      [matTooltip]="torchEnabled ? 'Eteindre la lampe' : 'Allumer la lampe'"
+    >
+      <mat-icon>{{ torchEnabled ? 'flashlight_off' : 'flashlight_on' }}</mat-icon>
+    </button>
+  </div>
+  }
+
+  <ng-container *appIfDev>
+    <div class="rowFlex mt-3">
+      <div class="flex">
+        <mat-form-field appearance="outline" class="w-100 mdc-no-bottom">
+          <mat-label>Code-barres (dev)</mat-label>
+          <input
+            matInput
+            [(ngModel)]="manualEAN"
+            placeholder="Ex: 3760123456789"
+            (keyup.enter)="submitManual()"
+          />
+          <button
+            matSuffix
+            mat-icon-button
+            (click)="submitManual()"
+            [disabled]="!manualEAN"
+            aria-label="Valider code"
+          >
+            <mat-icon>check</mat-icon>
+          </button>
+        </mat-form-field>
+      </div>
+    </div>
+  </ng-container>
+</div>

@@ -1,0 +1,345 @@
+@if (game) {
+  <section class="game-page">
+    <header class="hero">
+      <div class="title-block">
+        <div class="title-row">
+          <h1>{{ title }}</h1>
+          <div class="hero-actions">
+            @if (showStatus && hasActiveLoan != null) {
+              <div class="status" [class.loaned]="hasActiveLoan" [class.late]="isLate">
+                <mat-icon>{{
+                  hasActiveLoan ? (isLate ? 'warning' : 'assignment_return') : 'check_circle'
+                }}</mat-icon>
+                <span>{{ statusLabel }}</span>
+              </div>
+            }
+            <ng-content select="[gameDisplayAction]"></ng-content>
+          </div>
+        </div>
+        <p>{{ subtitle }}</p>
+      </div>
+    </header>
+
+    @if (mainImage()) {
+      <button
+        type="button"
+        class="cover"
+        (click)="openGallery(mainImage()!)"
+        aria-label="Afficher l’image du jeu"
+      >
+        <img [src]="mainImage()!" alt="Image du jeu" loading="lazy" />
+        @if (validImages.length > 1) {
+          <span class="image-count">{{ galleryPosition || '1 / ' + validImages.length }}</span>
+        }
+      </button>
+    } @else {
+      <div class="noimg">Aucune image</div>
+    }
+
+    @if ((game.images?.length || 0) > 1) {
+      <div class="thumbs">
+        @for (img of game.images; track $index) {
+          <button
+            type="button"
+            class="thumb"
+            (click)="useAsMain(img)"
+            [class.active]="img === mainImage()"
+            [attr.aria-label]="'Choisir l’image ' + ($index + 1)"
+          >
+            <img [src]="img" alt="" loading="lazy" />
+          </button>
+        }
+      </div>
+    }
+
+    @if (showStatus && hasActiveLoan != null) {
+      <section class="loan-panel" [class.loaned]="hasActiveLoan" [class.late]="isLate">
+        <div class="loan-content">
+          <div class="loan-heading">
+            <strong>{{ hasActiveLoan ? 'Prêt en cours' : 'Disponible' }}</strong>
+            @if (hasActiveLoan) {
+              <span class="due-pill" [class.late]="isLate">{{ dueStateLabel }}</span>
+            }
+          </div>
+
+          @if (hasActiveLoan && activeLoan) {
+            <div class="loan-facts">
+              <span><mat-icon>person</mat-icon>{{ activeLoan.friendName || 'Ami' }}</span>
+              <span><mat-icon>event_available</mat-icon>Prêté le {{ loanDateLabel }}</span>
+              <span><mat-icon>event_repeat</mat-icon>Retour prévu le {{ dueDateLabel }}</span>
+            </div>
+          }
+        </div>
+
+        @if (hasActiveLoan) {
+          <div class="loan-actions">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="isBusy || !connectivity.online()"
+              (click)="returnNow.emit(game!)"
+            >
+              <mat-icon>assignment_turned_in</mat-icon>
+              Restituer
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="isBusy || !connectivity.online()"
+              (click)="extendLoan.emit(game!)"
+            >
+              <mat-icon>event_repeat</mat-icon>
+              Prolonger
+            </button>
+          </div>
+        } @else {
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [disabled]="isBusy || !connectivity.online()"
+            (click)="loan.emit(game!)"
+          >
+            <mat-icon>assignment_return</mat-icon>
+            Prêter
+          </button>
+        }
+      </section>
+    }
+
+    @if (infoItems.length) {
+      <section class="info-grid" aria-label="Informations du jeu">
+        @for (item of infoItems; track item.label) {
+          <div class="info-item">
+            <mat-icon>{{ item.icon }}</mat-icon>
+            <span>{{ item.label }}</span>
+            <strong>{{ item.value }}</strong>
+          </div>
+        }
+      </section>
+    }
+
+    @if (description) {
+      <section class="section">
+        <button type="button" class="section-head" (click)="toggleDescription()">
+          <span>Description</span>
+          <mat-icon>{{ descriptionExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+        </button>
+        <p
+          class="description"
+          [class.collapsed]="!descriptionExpanded"
+          [innerText]="description"
+        ></p>
+      </section>
+    }
+
+    @if (boxContents.length) {
+      <section class="section">
+        <button type="button" class="section-head" (click)="toggleContents()">
+          <span>Contenu</span>
+          <mat-icon>{{ contentsExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+        </button>
+
+        <ul class="box-contents" [class.collapsed]="!contentsExpanded">
+          @for (item of boxContents; track item) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (hasPeople) {
+      <section class="section">
+        <button type="button" class="section-head" (click)="togglePeople()">
+          <span>Crédits & infos</span>
+          <mat-icon>{{ peopleExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+        </button>
+
+        <div class="credits" [class.collapsed]="!peopleExpanded">
+          @if (sanitizeList(game.authors).length) {
+            <div>
+              <strong>Auteurs</strong>
+              <span>{{ sanitizeList(game.authors).join(', ') }}</span>
+            </div>
+          }
+          @if (sanitizeList(game.designers).length) {
+            <div>
+              <strong>Designers</strong>
+              <span>{{ sanitizeList(game.designers).join(', ') }}</span>
+            </div>
+          }
+          @if (sanitizeList(game.publishers).length) {
+            <div>
+              <strong>Éditeurs</strong>
+              <span>{{ sanitizeList(game.publishers).join(', ') }}</span>
+            </div>
+          }
+          @if (game.ean?.length) {
+            <div>
+              <strong>Code-barres</strong>
+              <span>{{ game.ean! }}</span>
+            </div>
+          }
+          @if (catalogSourceLabel) {
+            <div>
+              <strong>Source</strong>
+              <span>{{ catalogSourceLabel }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    @if (showHistory) {
+      <section class="section history-section">
+        <button type="button" class="section-head" (click)="toggleHistory()">
+          <span>Historique des prêts</span>
+          <mat-icon>{{ historyExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+        </button>
+
+        @if (loanHistory.length) {
+          <div class="history-summary">
+            @for (item of historySummaryItems; track item.label) {
+              <div>
+                <mat-icon>{{ item.icon }}</mat-icon>
+                <span>{{ item.label }}</span>
+                <strong>{{ item.value }}</strong>
+              </div>
+            }
+          </div>
+
+          <div class="history">
+            @if (activeHistory.length) {
+              <div class="history-group-title">En cours</div>
+              @for (loan of activeHistory; track loan.id) {
+                <div class="history-item" [class.active]="loan.status !== 'returned'">
+                  <div>
+                    <strong>{{ loan.friendName || 'Ami' }}</strong>
+                    <span>{{ historyDueLabel(loan) || historyStatusLabel(loan) }}</span>
+                  </div>
+                  <div>
+                    <span>Prêt : {{ formatDate(loan.loanDate) || 'date inconnue' }}</span>
+                    <span>Retour prévu : {{ formatDate(loan.dueDate) || 'date inconnue' }}</span>
+                    @if (loan.returnedAt) {
+                      <span>Rendu : {{ formatDate(loan.returnedAt) || 'date inconnue' }}</span>
+                    }
+                  </div>
+                </div>
+              }
+            }
+
+            @if (historyExpanded && returnedHistory.length) {
+              <div class="history-group-title">Terminés</div>
+              @for (loan of visibleReturnedHistory; track loan.id) {
+                <div class="history-item">
+                  <div>
+                    <strong>{{ loan.friendName || 'Ami' }}</strong>
+                    <span>{{ historyStatusLabel(loan) }}</span>
+                  </div>
+                  <div>
+                    <span>Prêt : {{ formatDate(loan.loanDate) || 'date inconnue' }}</span>
+                    <span>Retour prévu : {{ formatDate(loan.dueDate) || 'date inconnue' }}</span>
+                    @if (loan.returnedAt) {
+                      <span>Rendu : {{ formatDate(loan.returnedAt) || 'date inconnue' }}</span>
+                    }
+                  </div>
+                </div>
+              }
+            }
+          </div>
+          @if (hiddenHistoryCount > 0 || historyExpanded) {
+            <button mat-button type="button" class="more-history" (click)="toggleHistory()">
+              {{
+                historyExpanded
+                  ? 'Afficher moins'
+                  : 'Voir ' + hiddenHistoryCount + ' ancien(s) prêt(s)'
+              }}
+            </button>
+          }
+        } @else {
+          <p class="empty-history">Aucun prêt enregistré pour ce jeu.</p>
+        }
+      </section>
+    }
+
+    @if (galleryOpen() && galleryImage) {
+      <div
+        class="gallery-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Galerie d'images"
+        (click)="closeGallery()"
+        (pointerdown)="startSwipe($event)"
+        (pointerup)="endSwipe($event)"
+      >
+        <div class="gallery-toolbar" (click)="$event.stopPropagation()">
+          <div>
+            <strong>{{ title }}</strong>
+            @if (validImages.length > 1) {
+              <span>{{ galleryPosition }}</span>
+            }
+          </div>
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Fermer la galerie"
+            (click)="closeGallery()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        @if (validImages.length > 1) {
+          <button
+            mat-icon-button
+            type="button"
+            class="gallery-nav previous"
+            aria-label="Image précédente"
+            (click)="previousImage($event)"
+          >
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            class="gallery-nav next"
+            aria-label="Image suivante"
+            (click)="nextImage($event)"
+          >
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        }
+
+        <div class="gallery-stage">
+          <img
+            class="gallery-image"
+            [src]="galleryImage"
+            alt="Image du jeu agrandie"
+            loading="lazy"
+            (click)="$event.stopPropagation()"
+          />
+        </div>
+
+        @if (validImages.length > 1) {
+          <div class="gallery-footer" (click)="$event.stopPropagation()">
+            <div class="gallery-thumbs">
+              @for (img of validImages; track img) {
+                <button
+                  type="button"
+                  [class.active]="img === galleryImage"
+                  (click)="selectGalleryImage($index, $event)"
+                  [attr.aria-label]="'Afficher l’image ' + ($index + 1)"
+                >
+                  <img [src]="img" alt="" loading="lazy" />
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <app-operation-loader [show]="isBusy" [message]="busyMessage"></app-operation-loader>
+  </section>
+}

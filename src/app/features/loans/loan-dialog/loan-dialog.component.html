@@ -1,0 +1,47 @@
+<!-- loan-dialog.component.html -->
+<h2 mat-dialog-title>{{ dialogTitle }}</h2>
+
+<mat-dialog-content class="flex flex-col gap-3">
+  <div class="row text-sm opacity-70">
+    {{ data.title ?? 'Jeu' }}
+  </div>
+  @if (!isExtendMode) {
+    <div class="row mt-2">
+      <mat-form-field appearance="outline">
+        <mat-label>Nom de l'ami</mat-label>
+        <input
+          matInput
+          [(ngModel)]="friendName"
+          placeholder="Ex: Alex"
+          (keyup.enter)="save()"
+          cdkFocusInitial
+        />
+      </mat-form-field>
+    </div>
+  }
+  <div class="row">
+    <mat-form-field appearance="outline">
+      <mat-label>{{
+        isExtendMode ? 'Nouvelle date de retour' : 'Date de retour prévue'
+      }}</mat-label>
+      <input
+        matInput
+        [matDatepicker]="picker"
+        [(ngModel)]="dueDate"
+        [min]="minDate"
+        required
+        readonly
+      />
+      <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+      <mat-hint>À partir de demain</mat-hint>
+    </mat-form-field>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="cancel()">Annuler</button>
+  <button mat-raised-button color="primary" (click)="save()" [disabled]="!dueDate">
+    {{ isExtendMode ? 'Prolonger' : 'Valider' }}
+  </button>
+</mat-dialog-actions>

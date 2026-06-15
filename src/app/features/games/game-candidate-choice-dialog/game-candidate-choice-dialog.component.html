@@ -1,0 +1,72 @@
+<h2 mat-dialog-title>Choisir le jeu trouve</h2>
+
+<mat-dialog-content class="content">
+  <div class="search">
+    <mat-form-field appearance="outline" class="search-field">
+      <mat-label>Rechercher sur MyLudo et BGG</mat-label>
+      <input matInput [(ngModel)]="searchText" (keyup.enter)="search()" [disabled]="loading" />
+      <button
+        matSuffix
+        mat-icon-button
+        type="button"
+        aria-label="Rechercher"
+        (click)="search()"
+        [disabled]="loading || !searchText.trim()"
+      >
+        <mat-icon>search</mat-icon>
+      </button>
+    </mat-form-field>
+  </div>
+
+  @if (loading) {
+    <div class="loading">
+      <mat-spinner diameter="40"></mat-spinner>
+      <div>Recherche des jeux...</div>
+    </div>
+  } @else if (candidates.length) {
+    <div class="list">
+      @for (
+        candidate of candidates;
+        track candidate.source + (candidate.myLudoId || candidate.bggId) + candidate.title
+      ) {
+        <button type="button" class="candidate" (click)="choose(candidate)">
+          @if (candidate.image) {
+            <img [src]="candidate.image" alt="" loading="lazy" />
+          } @else {
+            <div class="no-image"><mat-icon>casino</mat-icon></div>
+          }
+          <span class="meta">
+            <strong>{{ candidate.title }}</strong>
+            <span>
+              @if (candidate.year) {
+                {{ candidate.year }}
+              } @else {
+                Annee inconnue
+              }
+              ·
+              @if (candidate.source === 'myludo') {
+                MyLudo #{{ candidate.myLudoId }}
+              } @else {
+                BGG #{{ candidate.bggId }}
+              }
+            </span>
+          </span>
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="empty">Aucun resultat trouve pour cette recherche.</div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  @if (allowFallback) {
+    <button mat-button type="button" (click)="useFallback()" [disabled]="loading">
+      Remplir manuellement
+    </button>
+  }
+  <button mat-button type="button" (click)="dialogRef.close(undefined)" [disabled]="loading">
+    Annuler
+  </button>
+</mat-dialog-actions>

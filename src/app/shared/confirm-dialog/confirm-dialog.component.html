@@ -1,0 +1,32 @@
+<div class="confirm-dialog" [class.danger]="data.tone === 'danger'">
+  <div class="icon-wrap" aria-hidden="true">
+    <mat-icon>{{ icon }}</mat-icon>
+  </div>
+
+  <div class="content">
+    <h2 mat-dialog-title>{{ data.title }}</h2>
+
+    <mat-dialog-content>
+      @if (data.message) {
+      <p>{{ data.message }}</p>
+      }
+      @if (data.details) {
+      <p class="details">{{ data.details }}</p>
+      }
+    </mat-dialog-content>
+
+    <mat-dialog-actions align="end">
+      <button mat-button type="button" (click)="close(false)">
+        {{ data.cancelLabel ?? 'Annuler' }}
+      </button>
+      <button
+        mat-flat-button
+        type="button"
+        [color]="data.tone === 'danger' ? 'warn' : 'primary'"
+        (click)="close(true)"
+      >
+        {{ data.confirmLabel ?? 'Confirmer' }}
+      </button>
+    </mat-dialog-actions>
+  </div>
+</div>

@@ -1,0 +1,104 @@
+<section class="auth-page">
+  <div class="auth-panel">
+    <header>
+      <div class="brand-mark">
+        <mat-icon>casino</mat-icon>
+      </div>
+      <div>
+        <p class="eyebrow">LudoBox</p>
+        <h1>{{ title }}</h1>
+        <p class="subtitle">{{ subtitle }}</p>
+      </div>
+    </header>
+
+    @if (mode !== 'reset') {
+    <button mat-stroked-button type="button" class="google-button" [disabled]="isBusy()" (click)="loginWithGoogle()">
+      <mat-icon>account_circle</mat-icon>
+      Continuer avec Google
+    </button>
+
+    <div class="separator"><span>ou</span></div>
+    }
+
+    <form (ngSubmit)="submit()" #authForm="ngForm">
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <mat-icon matPrefix>mail</mat-icon>
+        <input matInput type="email" [(ngModel)]="email" name="email" autocomplete="email" required />
+      </mat-form-field>
+
+      @if (mode !== 'reset') {
+      <mat-form-field appearance="outline">
+        <mat-label>Mot de passe</mat-label>
+        <mat-icon matPrefix>lock</mat-icon>
+        <input
+          matInput
+          [type]="showPassword ? 'text' : 'password'"
+          [(ngModel)]="password"
+          name="password"
+          [autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
+          required
+        />
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          [attr.aria-label]="showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+          (click)="showPassword = !showPassword"
+        >
+          <mat-icon>{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+      </mat-form-field>
+      }
+
+      @if (mode === 'register') {
+      <mat-form-field appearance="outline">
+        <mat-label>Confirmer le mot de passe</mat-label>
+        <mat-icon matPrefix>lock_reset</mat-icon>
+        <input
+          matInput
+          [type]="showConfirmPassword ? 'text' : 'password'"
+          [(ngModel)]="confirmPassword"
+          name="confirmPassword"
+          autocomplete="new-password"
+          required
+        />
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          [attr.aria-label]="showConfirmPassword ? 'Masquer la confirmation' : 'Afficher la confirmation'"
+          (click)="showConfirmPassword = !showConfirmPassword"
+        >
+          <mat-icon>{{ showConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+      </mat-form-field>
+      @if (confirmPassword && password !== confirmPassword) {
+      <p class="field-hint error">Les mots de passe ne correspondent pas.</p>
+      }
+      }
+
+      @if (errorMessage) {
+      <p class="message error">{{ errorMessage }}</p>
+      }
+      @if (successMessage) {
+      <p class="message success">{{ successMessage }}</p>
+      }
+
+      <button mat-flat-button color="primary" type="submit" [disabled]="!canSubmit || isBusy()">
+        {{ submitLabel }}
+      </button>
+    </form>
+
+    <footer>
+      @if (mode === 'login') {
+      <button mat-button type="button" (click)="setMode('reset')">Mot de passe oublié</button>
+      <button mat-button type="button" (click)="setMode('register')">Créer un compte</button>
+      } @else {
+      <button mat-button type="button" (click)="setMode('login')">Revenir à la connexion</button>
+      }
+    </footer>
+  </div>
+
+  <app-operation-loader [show]="isBusy()" [message]="busyMessage()"></app-operation-loader>
+</section>

@@ -1,0 +1,473 @@
+<mat-card class="rowFlex">
+  <div class="flex">
+    <div class="rowFlex">
+      <mat-card-title>{{ title }}</mat-card-title>
+    </div>
+    <form [formGroup]="form" (ngSubmit)="submit()" class="rowFlex w-100 mt-3">
+      <mat-card-content class="rowFlex w-100">
+        @if (!isMobile()) {
+        <div class="rowFlex w-100">
+          <div class="flex-9 pe-1">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Titre</mat-label>
+              <input matInput formControlName="title" required />
+              @if (form.get('title')?.hasError('required')) { <mat-error>Requis</mat-error> } @if
+              (form.get('title')?.hasError('minlength')) {
+              <mat-error>2 caractères min.</mat-error> }
+            </mat-form-field>
+          </div>
+          <div class="flex ps-1">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Année</mat-label>
+              <input matInput type="number" formControlName="year" />
+              @if (form.get('year')?.hasError('min')) {
+              <mat-error>Année trop faible</mat-error> } @if (form.get('year')?.hasError('max')) {
+              <mat-error>Année invalide</mat-error> }
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex-9 pe-1">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>EAN</mat-label>
+              <input matInput formControlName="ean" required />
+              <button matSuffix matIconButton aria-label="Scan" (click)="openScanCode()">
+                <mat-icon>qr_code_scanner</mat-icon>
+              </button>
+              @if (form.get('ean')?.hasError('required')) { <mat-error>Requis</mat-error> } @if
+              (form.get('ean')?.hasError('digitsOnly')) {
+              <mat-error>Chiffres uniquement</mat-error> } @if
+              (form.get('ean')?.hasError('minlength')) { <mat-error>8 à 14 chiffres</mat-error> }
+              @if (form.get('ean')?.hasError('maxLength')) {
+              <mat-error>8 à 14 chiffres</mat-error> }
+            </mat-form-field>
+          </div>
+          <div class="flex ps-1">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>BGG ID</mat-label>
+              <input matInput formControlName="bggId" />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100 mdc-no-bottom">
+          <div class="flex pe-1">
+            <div class="rowFlex">
+              <div class="flex pe-1">
+                <mat-form-field appearance="outline" class="w-100">
+                  <mat-label>Joueurs min</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    formControlName="playersMin"
+                    required
+                    [class.error]="form.hasError('playersRange')"
+                  />
+                  @if (form.get('playersMin')?.hasError('required')) {
+                  <mat-error>Requis</mat-error> }
+                </mat-form-field>
+              </div>
+              <div class="flex ps-1">
+                <mat-form-field appearance="outline" class="w-100">
+                  <mat-label>Joueurs max</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    formControlName="playersMax"
+                    required
+                    [class.error]="form.hasError('playersRange')"
+                  />
+                  @if (form.get('playersMax')?.hasError('required')) {
+                  <mat-error>Requis</mat-error> }
+                </mat-form-field>
+              </div>
+            </div>
+            @if (form.hasError('playersRange')) {
+            <div class="rowFlex center">
+              <div class="error mt-2">Min doit être ≤ Max.</div>
+            </div>
+            }
+          </div>
+          <div class="flex ps-1">
+            <div class="rowFlex">
+              <div class="flex pe-1">
+                <mat-form-field appearance="outline" class="w-100">
+                  <mat-label>Âge conseillé</mat-label>
+                  <input matInput formControlName="age" />
+                </mat-form-field>
+              </div>
+              <div class="flex ps-1">
+                <mat-form-field appearance="outline" class="w-100">
+                  <mat-label>Durée (min)</mat-label>
+                  <input matInput formControlName="playtime" />
+                </mat-form-field>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex pe-1"></div>
+          <div class="flex ps-1"></div>
+        </div>
+
+        <div class="rowFlex w-100 mt-4">
+          <mat-form-field appearance="outline" class="w-100">
+            <mat-label>Description</mat-label>
+            <textarea matInput rows="4" formControlName="description"></textarea>
+          </mat-form-field>
+        </div>
+        <mat-divider class="full"></mat-divider>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Auteurs</mat-label>
+              <mat-chip-grid #templateChipGrid aria-label="Enter template form keywords">
+                @for (a of authorsFA.controls; track i; let i = $index) {
+                <mat-chip-row (removed)="removeFromFA(authorsFA, i)">
+                  {{ a.value }}
+                  <button matChipRemove aria-label="Supprimer">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter un auteur"
+                [matChipInputFor]="templateChipGrid"
+                (matChipInputTokenEnd)="onChipAdd($event, authorsFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Designers</mat-label>
+              <mat-chip-grid #templateChipGridDesigner aria-label="Enter template form keywords">
+                @for (a of designersFA.controls; track i; let i = $index) {
+                <mat-chip-row (removed)="removeFromFA(designersFA, i)">
+                  {{ a.value }}
+                  <button matChipRemove aria-label="Supprimer">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter un designer"
+                [matChipInputFor]="templateChipGridDesigner"
+                (matChipInputTokenEnd)="onChipAdd($event, designersFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Éditeurs</mat-label>
+              <mat-chip-grid #templateChipGridEditeur aria-label="Enter template form keywords">
+                @for (a of publishersFA.controls; track i; let i = $index) {
+                <mat-chip-row (removed)="removeFromFA(publishersFA, i)">
+                  {{ a.value }}
+                  <button matChipRemove aria-label="Supprimer">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter un designer"
+                [matChipInputFor]="templateChipGridEditeur"
+                (matChipInputTokenEnd)="onChipAdd($event, publishersFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Images (URL)</mat-label>
+              <mat-chip-grid #templateChipGridUrl aria-label="Enter template form keywords">
+                @for (a of imagesFA.controls; track i; let i = $index) {
+                <mat-chip-row
+                  (removed)="removeFromFA(imagesFA, i)"
+                  (click)="openImagePreview(a.value)"
+                  matTooltip="Prévisualiser l'image"
+                >
+                  <span [matTooltip]="a.value">{{ a.value }}</span>
+                  <button matChipRemove aria-label="Supprimer" (click)="$event.stopPropagation()">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter une URL d'image"
+                [matChipInputFor]="templateChipGridUrl"
+                (matChipInputTokenEnd)="onChipAdd($event, imagesFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>URLs source</mat-label>
+              <mat-chip-grid #templateChipGridUrlSource aria-label="Enter template form keywords">
+                @for (a of urlsFA.controls; track i; let i = $index) {
+                <mat-chip-row (removed)="removeFromFA(urlsFA, i)">
+                  {{ a.value }}
+                  <button matChipRemove aria-label="Supprimer">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter une URL"
+                [matChipInputFor]="templateChipGridUrlSource"
+                (matChipInputTokenEnd)="onChipAdd($event, urlsFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+        }@else {
+        <mat-form-field appearance="outline" class="rowFlex w-100">
+          <mat-label>Titre</mat-label>
+          <input matInput formControlName="title" required />
+          @if (form.get('title')?.hasError('required')) { <mat-error>Requis</mat-error> } @if
+          (form.get('title')?.hasError('minlength')) { <mat-error>2 caractères min.</mat-error> }
+        </mat-form-field>
+
+        <div class="rowFlex w-100">
+          <div class="flex pe-1">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Année</mat-label>
+              <input matInput type="number" formControlName="year" />
+              @if (form.get('year')?.hasError('min')) {
+              <mat-error>Année trop faible</mat-error> } @if (form.get('year')?.hasError('max')) {
+              <mat-error>Année invalide</mat-error> }
+            </mat-form-field>
+          </div>
+          <div class="flex ps-1">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>BGG ID</mat-label>
+              <input matInput formControlName="bggId" />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>EAN</mat-label>
+              <input matInput formControlName="ean" required />
+              <button matSuffix matIconButton aria-label="Scan" (click)="openScanCode()">
+                <mat-icon>qr_code_scanner</mat-icon>
+              </button>
+              @if (form.get('ean')?.hasError('required')) { <mat-error>Requis</mat-error> } @if
+              (form.get('ean')?.hasError('digitsOnly')) {
+              <mat-error>Chiffres uniquement</mat-error> } @if
+              (form.get('ean')?.hasError('minlength')) { <mat-error>8 à 14 chiffres</mat-error> }
+              @if (form.get('ean')?.hasError('maxLength')) {
+              <mat-error>8 à 14 chiffres</mat-error> }
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div [class.err]="form.hasError('playersRange')">
+          <div class="rowFlex w-100">
+            <div class="flex pe-1">
+              <mat-form-field appearance="outline" class="w-100">
+                <mat-label>Joueurs min</mat-label>
+                <input matInput type="number" formControlName="playersMin" required />
+                @if (form.get('playersMin')?.hasError('required')) { <mat-error>Requis</mat-error> }
+              </mat-form-field>
+            </div>
+            <div class="flex ps-1">
+              <mat-form-field appearance="outline" class="w-100">
+                <mat-label>Joueurs max</mat-label>
+                <input matInput type="number" formControlName="playersMax" required />
+                @if (form.get('playersMax')?.hasError('required')) { <mat-error>Requis</mat-error> }
+              </mat-form-field>
+            </div>
+          </div>
+          @if (form.hasError('playersRange')) {
+          <div class="rowFlex w-100">
+            <div class="range-error">Min doit être ≤ Max.</div>
+          </div>
+          }
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex pe-1">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Âge conseillé</mat-label>
+              <input matInput formControlName="age" />
+            </mat-form-field>
+          </div>
+          <div class="flex ps-1">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Durée (min)</mat-label>
+              <input matInput formControlName="playtime" />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <mat-form-field appearance="outline" class="w-100">
+            <mat-label>Description</mat-label>
+            <textarea matInput rows="4" formControlName="description"></textarea>
+          </mat-form-field>
+        </div>
+        <mat-divider class="full"></mat-divider>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Auteurs</mat-label>
+              <mat-chip-grid #templateChipGrid aria-label="Enter template form keywords">
+                @for (a of authorsFA.controls; track i; let i = $index) {
+                <mat-chip-row (removed)="removeFromFA(authorsFA, i)">
+                  {{ a.value }}
+                  <button matChipRemove aria-label="Supprimer">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter un auteur"
+                [matChipInputFor]="templateChipGrid"
+                (matChipInputTokenEnd)="onChipAdd($event, authorsFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Designers</mat-label>
+              <mat-chip-grid #templateChipGridDesigner aria-label="Enter template form keywords">
+                @for (a of designersFA.controls; track i; let i = $index) {
+                <mat-chip-row (removed)="removeFromFA(designersFA, i)">
+                  {{ a.value }}
+                  <button matChipRemove aria-label="Supprimer">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter un designer"
+                [matChipInputFor]="templateChipGridDesigner"
+                (matChipInputTokenEnd)="onChipAdd($event, designersFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Éditeurs</mat-label>
+              <mat-chip-grid #templateChipGridEditeur aria-label="Enter template form keywords">
+                @for (a of publishersFA.controls; track i; let i = $index) {
+                <mat-chip-row (removed)="removeFromFA(publishersFA, i)">
+                  {{ a.value }}
+                  <button matChipRemove aria-label="Supprimer">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter un designer"
+                [matChipInputFor]="templateChipGridEditeur"
+                (matChipInputTokenEnd)="onChipAdd($event, publishersFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Images (URL)</mat-label>
+              <mat-chip-grid #templateChipGridUrl aria-label="Enter template form keywords">
+                @for (a of imagesFA.controls; track i; let i = $index) {
+                <mat-chip-row
+                  (removed)="removeFromFA(imagesFA, i)"
+                  (click)="openImagePreview(a.value)"
+                  matTooltip="Prévisualiser l'image"
+                >
+                  <span [matTooltip]="a.value">{{ a.value }}</span>
+                  <button matChipRemove aria-label="Supprimer" (click)="$event.stopPropagation()">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter une URL d'image"
+                [matChipInputFor]="templateChipGridUrl"
+                (matChipInputTokenEnd)="onChipAdd($event, imagesFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="rowFlex w-100">
+          <div class="flex">
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>URLs source</mat-label>
+              <mat-chip-grid #templateChipGridUrlSource aria-label="Enter template form keywords">
+                @for (a of urlsFA.controls; track i; let i = $index) {
+                <mat-chip-row (removed)="removeFromFA(urlsFA, i)">
+                  {{ a.value }}
+                  <button matChipRemove aria-label="Supprimer">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </mat-chip-row>
+                }
+              </mat-chip-grid>
+              <input
+                placeholder="Ajouter une URL"
+                [matChipInputFor]="templateChipGridUrlSource"
+                (matChipInputTokenEnd)="onChipAdd($event, urlsFA)"
+              />
+            </mat-form-field>
+          </div>
+        </div>
+        }
+      </mat-card-content>
+
+      <mat-card-actions class="w-100">
+        <div class="rowFlex w-100">
+          <div class="flex center">
+            <button mat-raised-button color="error" (click)="cancel.emit()">Annuler</button>
+          </div>
+          <div class="flex center">
+            @if (formReady()) {
+            <button
+              mat-raised-button
+              color="primary"
+              [disabled]="!form || form.invalid || loading"
+              type="submit"
+            >
+              {{ submitLabel }}</button
+            >}
+          </div>
+        </div>
+      </mat-card-actions>
+    </form>
+  </div>
+</mat-card>

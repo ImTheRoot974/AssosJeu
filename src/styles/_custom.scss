@@ -1,0 +1,167 @@
+@use '@angular/material' as mat;
+
+.justify-items-start {
+  justify-items: start !important;
+}
+.justify-items-end {
+  justify-items: end !important;
+}
+.justify-items-center {
+  justify-items: center !important;
+}
+.justify-items-stretch {
+  justify-items: stretch !important;
+}
+
+.mdc-no-bottom {
+  .mat-mdc-form-field-bottom-align {
+    display: none;
+  }
+}
+
+.vertical-center {
+  align-content: center;
+}
+
+.center {
+  justify-content: center;
+  text-align: center;
+}
+
+.btn-edit-mode {
+  position: absolute !important;
+  top: 1%;
+  right: 2%;
+  z-index: 1000;
+}
+
+.page-bg {
+  height: 100dvh;
+  background: #f3f4f6;
+  overflow: hidden;
+}
+
+.content-surface {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
+  background: #fff;
+  min-height: 0;
+}
+
+.surface-header {
+  flex: 0 0 auto;
+}
+
+.surface-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+// style button success
+.mat-mdc-button.mat-success,
+.mat-stroked-button.mat-success {
+  color: #155724 !important;
+}
+.mat-mdc-button.mat-success:hover,
+.mat-stroked-button.mat-success:hover {
+  background-color: #f0fff3 !important;
+}
+
+.mat-mdc-raised-button.mat-success,
+.mdc-button--outlined.mat-success,
+.mdc-button--unelevated.mat-success,
+.mat-flat-button.mat-success,
+.mat-tonal-button.mat-success,
+.mat-mdc-fab.mat-success,
+.mat-mdc-mini-fab.mat-success {
+  color: #f0fff3 !important;
+  background-color: #155724 !important;
+}
+
+.mat-mdc-icon-button.mat-success {
+  color: #155724 !important;
+}
+
+// style button error
+$btn-active-guard: ":not(:disabled):not(.mdc-button--disabled):not(.mat-mdc-button-disabled):not([aria-disabled='true'])";
+$fab-active-guard: ":not(:disabled):not(.mdc-fab--disabled):not([aria-disabled='true'])";
+:is(.mat-mdc-button, .mat-stroked-button).mat-error#{$btn-active-guard} {
+  color: #f44336;
+}
+:is(.mat-mdc-button, .mat-stroked-button).mat-error#{$btn-active-guard}:hover {
+  background-color: #f0fff3;
+}
+:is(
+    .mat-mdc-raised-button,
+    .mat-flat-button,
+    .mat-tonal-button,
+    .mdc-button--outlined,
+    .mdc-button--unelevated
+  ).mat-error#{$btn-active-guard} {
+  color: #f0fff3;
+  background-color: #f44336;
+}
+:is(.mat-mdc-fab, .mat-mdc-mini-fab).mat-error#{$fab-active-guard} {
+  color: #f0fff3;
+  background-color: #f44336;
+}
+.mat-mdc-icon-button.mat-error#{$btn-active-guard} {
+  color: #f44336;
+}
+
+// style button primary
+:is(.mat-mdc-button, .mat-stroked-button).mat-primary#{$btn-active-guard} {
+  color: #3f51b5;
+}
+:is(.mat-mdc-button, .mat-stroked-button).mat-primary#{$btn-active-guard}:hover {
+  background-color: #f0fff3;
+}
+:is(
+    .mat-mdc-raised-button,
+    .mat-flat-button,
+    .mat-tonal-button,
+    .mdc-button--outlined,
+    .mdc-button--unelevated
+  ).mat-primary#{$btn-active-guard} {
+  color: #f0fff3;
+  background-color: #3f51b5;
+}
+:is(.mat-mdc-fab, .mat-mdc-mini-fab).mat-primary#{$fab-active-guard} {
+  color: #f0fff3;
+  background-color: #3f51b5;
+}
+.mat-mdc-icon-button.mat-primary#{$btn-active-guard} {
+  color: #3f51b5;
+}
+
+// style button tertiary
+:is(.mat-mdc-button, .mat-stroked-button).mat-tertiary#{$btn-active-guard} {
+  color: #2196f3;
+}
+:is(.mat-mdc-button, .mat-stroked-button).mat-tertiary#{$btn-active-guard}:hover {
+  background-color: #f0fff3;
+}
+:is(
+    .mat-mdc-raised-button,
+    .mat-flat-button,
+    .mat-tonal-button,
+    .mdc-button--outlined,
+    .mdc-button--unelevated
+  ).mat-tertiary#{$btn-active-guard} {
+  color: #f0fff3;
+  background-color: #2196f3;
+}
+:is(.mat-mdc-fab, .mat-mdc-mini-fab).mat-tertiary#{$fab-active-guard} {
+  color: #f0fff3;
+  background-color: #2196f3;
+}
+.mat-mdc-icon-button.mat-tertiary#{$btn-active-guard} {
+  color: #2196f3;
+}
+
+.error {
+  color: #f44336;
+}

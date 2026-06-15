@@ -1,0 +1,686 @@
+{
+  "info": {
+    "name": "LudoBox Functions",
+    "_postman_id": "ludobox-functions-collection",
+    "description": "Collection Postman pour tester les Cloud Functions LudoBox.\n\n**Setup** : Lancer l'émulateur avec `firebase emulators:start --only functions,auth` puis créer un utilisateur test via l'UI Auth (http://127.0.0.1:4000/auth).\n\nLa variable `{{baseUrl}}` pointe vers l'émulateur local par défaut.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5001/ludobox-31/europe-west1",
+      "type": "string"
+    },
+    {
+      "key": "authUrl",
+      "value": "http://127.0.0.1:9099",
+      "type": "string"
+    },
+    {
+      "key": "authEmail",
+      "value": "test",
+      "type": "string"
+    },
+    {
+      "key": "authPassword",
+      "value": "123456",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string",
+      "description": "Rempli automatiquement par la requête Login"
+    },
+    {
+      "key": "testEAN",
+      "value": "3760052143731",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "🔑 Login (auto-set token)",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"{{authPassword}}\",\n  \"returnSecureToken\": true\n}"
+        },
+        "url": {
+          "raw": "{{authUrl}}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key",
+          "host": ["{{authUrl}}"],
+          "path": ["identitytoolkit.googleapis.com", "v1", "accounts:signInWithPassword"],
+          "query": [{ "key": "key", "value": "fake-api-key" }]
+        },
+        "description": "Se connecte à l'émulateur Auth et stocke automatiquement le token dans {{authToken}}.\n\n**Pré-requis** : Créer un utilisateur dans l'UI émulateur (http://127.0.0.1:4000/auth) et renseigner email/password dans les variables de collection."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login successful', () => {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('idToken');",
+              "    pm.expect(body.idToken).to.be.a('string').and.not.empty;",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "if (body.idToken) {",
+              "    pm.collectionVariables.set('authToken', body.idToken);",
+              "    console.log('✅ authToken mis à jour (' + body.idToken.substring(0, 20) + '...)');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "🎮 Games",
+      "item": [
+        {
+          "name": "previewGameByEAN",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"ean\": \"{{testEAN}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/previewGameByEAN",
+              "host": ["{{baseUrl}}"],
+              "path": ["previewGameByEAN"]
+            },
+            "description": "Recherche un jeu par code-barres EAN. Retourne la fiche + candidats si ambiguïté."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Response has result', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('result');",
+                  "});",
+                  "",
+                  "pm.test('Result has game or existingId', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    const hasGame = result.hasOwnProperty('game');",
+                  "    const hasExisting = result.hasOwnProperty('existingId');",
+                  "    pm.expect(hasGame || hasExisting).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Game has title', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    if (result.game) {",
+                  "        pm.expect(result.game.title).to.be.a('string').and.not.empty;",
+                  "    }",
+                  "});",
+                  "",
+                  "pm.test('Response time < 30s', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(30000);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "previewGameByBGG",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"ean\": \"{{testEAN}}\",\n    \"bggId\": \"13\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/previewGameByBGG",
+              "host": ["{{baseUrl}}"],
+              "path": ["previewGameByBGG"]
+            },
+            "description": "Récupère la fiche d'un jeu depuis BoardGameGeek par son ID BGG."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result has game', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result).to.have.property('game');",
+                  "});",
+                  "",
+                  "pm.test('Game has title', () => {",
+                  "    const game = pm.response.json().result.game;",
+                  "    pm.expect(game.title).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('Game has bggId', () => {",
+                  "    const game = pm.response.json().result.game;",
+                  "    pm.expect(game.bggId).to.be.a('string').and.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "previewGameByMyLudo",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"ean\": \"\",\n    \"myLudoId\": \"50589\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/previewGameByMyLudo",
+              "host": ["{{baseUrl}}"],
+              "path": ["previewGameByMyLudo"]
+            },
+            "description": "Récupère la fiche d'un jeu depuis MyLudo par son ID MyLudo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result has game', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result).to.have.property('game');",
+                  "});",
+                  "",
+                  "pm.test('Game has title', () => {",
+                  "    const game = pm.response.json().result.game;",
+                  "    pm.expect(game.title).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('Game has myLudoId', () => {",
+                  "    const game = pm.response.json().result.game;",
+                  "    pm.expect(game.myLudoId).to.be.a('string').and.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "searchGameCandidates",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"query\": \"Catan\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/searchGameCandidates",
+              "host": ["{{baseUrl}}"],
+              "path": ["searchGameCandidates"]
+            },
+            "description": "Recherche de candidats par nom de jeu (MyLudo + BGG)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result has candidates array', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result.candidates).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('At least one candidate found', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result.candidates.length).to.be.greaterThan(0);",
+                  "});",
+                  "",
+                  "pm.test('Candidates have title and source', () => {",
+                  "    const candidates = pm.response.json().result.candidates;",
+                  "    candidates.forEach(c => {",
+                  "        pm.expect(c.title).to.be.a('string').and.not.empty;",
+                  "        pm.expect(c.source).to.be.oneOf(['bgg', 'myludo', 'gameupc']);",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "addGameByEAN",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"ean\": \"{{testEAN}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/addGameByEAN",
+              "host": ["{{baseUrl}}"],
+              "path": ["addGameByEAN"]
+            },
+            "description": "Ajoute un jeu à la bibliothèque de l'utilisateur par EAN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result has game id', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result).to.have.property('id');",
+                  "    pm.expect(result.id).to.be.a('string').and.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "deleteUserGame",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"gameId\": \"GAME_ID_HERE\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/deleteUserGame",
+              "host": ["{{baseUrl}}"],
+              "path": ["deleteUserGame"]
+            },
+            "description": "Supprime un jeu de la bibliothèque (et ses prêts associés)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result ok', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result.ok).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Deleted counts present', () => {",
+                  "    const deleted = pm.response.json().result.deleted;",
+                  "    pm.expect(deleted).to.have.property('games');",
+                  "    pm.expect(deleted).to.have.property('loans');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🛡️ Admin Catalog",
+      "item": [
+        {
+          "name": "canManageCatalog",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/canManageCatalog",
+              "host": ["{{baseUrl}}"],
+              "path": ["canManageCatalog"]
+            },
+            "description": "Vérifie si l'utilisateur a les droits admin catalogue."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result has canManage boolean', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result).to.have.property('canManage');",
+                  "    pm.expect(result.canManage).to.be.a('boolean');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "createCatalogGame",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"patch\": {\n      \"title\": \"Jeu de test Postman\",\n      \"ean\": \"0000000000000\",\n      \"year\": 2024,\n      \"playersMin\": 2,\n      \"playersMax\": 4\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/createCatalogGame",
+              "host": ["{{baseUrl}}"],
+              "path": ["createCatalogGame"]
+            },
+            "description": "Crée une fiche catalogue manuellement (admin requis)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result has catalogId', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result).to.have.property('catalogId');",
+                  "    pm.expect(result.catalogId).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('testCatalogId', pm.response.json().result.catalogId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "updateCatalogGame",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"catalogId\": \"{{testCatalogId}}\",\n    \"patch\": {\n      \"title\": \"Jeu de test Postman (modifié)\",\n      \"playersMax\": 6\n    }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/updateCatalogGame",
+              "host": ["{{baseUrl}}"],
+              "path": ["updateCatalogGame"]
+            },
+            "description": "Met à jour une fiche catalogue (admin requis)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result ok', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result.ok).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "deleteCatalogGame",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"catalogId\": \"{{testCatalogId}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/deleteCatalogGame",
+              "host": ["{{baseUrl}}"],
+              "path": ["deleteCatalogGame"]
+            },
+            "description": "Supprime une fiche catalogue et tous les jeux/prêts liés (admin requis)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result ok', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result.ok).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Deleted counts present', () => {",
+                  "    const deleted = pm.response.json().result.deleted;",
+                  "    pm.expect(deleted).to.have.property('catalog');",
+                  "    pm.expect(deleted).to.have.property('games');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "👥 Friends",
+      "item": [
+        {
+          "name": "addFriendByUid",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"friendUid\": \"FRIEND_UID_HERE\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/addFriendByUid",
+              "host": ["{{baseUrl}}"],
+              "path": ["addFriendByUid"]
+            },
+            "description": "Envoie une demande d'ami par UID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result ok with status', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result.ok).to.be.true;",
+                  "    pm.expect(result.status).to.be.oneOf(['pending', 'accepted', 'already-friends']);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "acceptFriendRequest",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"requestId\": \"REQUEST_ID_HERE\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/acceptFriendRequest",
+              "host": ["{{baseUrl}}"],
+              "path": ["acceptFriendRequest"]
+            },
+            "description": "Accepte une demande d'ami (format requestId = fromUid_toUid)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result ok', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result.ok).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "declineFriendRequest",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"requestId\": \"REQUEST_ID_HERE\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/declineFriendRequest",
+              "host": ["{{baseUrl}}"],
+              "path": ["declineFriendRequest"]
+            },
+            "description": "Refuse une demande d'ami."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Result ok', () => {",
+                  "    const result = pm.response.json().result;",
+                  "    pm.expect(result.ok).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🔒 Auth Error Tests",
+      "description": "Tests sans token pour vérifier que les functions rejettent bien les appels non authentifiés.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "previewGameByEAN (no auth)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"ean\": \"{{testEAN}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/previewGameByEAN",
+              "host": ["{{baseUrl}}"],
+              "path": ["previewGameByEAN"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 (callable wrapper)', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Error is UNAUTHENTICATED', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.exist;",
+                  "    pm.expect(body.error.status).to.equal('UNAUTHENTICATED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "searchGameCandidates (no auth)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": {\n    \"query\": \"Catan\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/searchGameCandidates",
+              "host": ["{{baseUrl}}"],
+              "path": ["searchGameCandidates"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 (callable wrapper)', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Error is UNAUTHENTICATED', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.error).to.exist;",
+                  "    pm.expect(body.error.status).to.equal('UNAUTHENTICATED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
