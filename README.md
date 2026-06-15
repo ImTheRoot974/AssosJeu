@@ -31,17 +31,20 @@ cd functions && npm install     # dépendances des Cloud Functions
    « Personnaliser l'URL d'action » → pointer vers `https://<domaine>/auth/action`
    (la page in-app qui gère la définition du mot de passe).
 3. **Premier admin** (bootstrap) : les custom claims ne se posent pas depuis la
-   console. Crée le 1er compte normalement, puis pose le claim une fois avec un
-   script local utilisant une clé de service :
+   console. Procédure (une seule fois) :
+   1. Console → Authentication → Utilisateurs → **Ajouter un utilisateur**
+      (email + mot de passe).
+   2. Console → Paramètres du projet → **Comptes de service** → *Générer une
+      nouvelle clé privée* → enregistrer le fichier sous `functions/serviceAccount.json`
+      (gitignoré).
+   3. Poser le rôle admin :
+      ```bash
+      cd functions
+      node scripts/set-admin.js mon-email@exemple.fr
+      ```
+   4. Se reconnecter dans l'app pour que le rôle prenne effet.
 
-   ```js
-   // node set-admin.js <uid>
-   const admin = require('firebase-admin');
-   admin.initializeApp({ credential: admin.credential.cert(require('./serviceAccount.json')) });
-   admin.auth().setCustomUserClaims(process.argv[2], { admin: true }).then(() => process.exit());
-   ```
-
-   Ensuite, la gestion des admins se fait depuis le panel `/admin/users`.
+   Ensuite, toute la gestion des comptes se fait depuis le panel `/admin/users`.
 4. **Passerelle SQL** : voir le squelette en bas de `functions/src/index.ts`.
    Choisir le driver selon le moteur, déclarer les secrets
    (`firebase functions:secrets:set SQL_HOST` …) et, si le serveur filtre par IP,
