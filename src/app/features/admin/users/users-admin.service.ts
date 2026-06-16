@@ -1,6 +1,5 @@
 import { Injectable, inject } from '@angular/core';
 import { Functions, httpsCallable } from '@angular/fire/functions';
-import { AuthService } from '../../../auth/auth.service';
 
 export interface AdminUser {
   uid: string;
@@ -15,25 +14,24 @@ export interface AdminUser {
 @Injectable({ providedIn: 'root' })
 export class UsersAdminService {
   private functions = inject(Functions);
-  private auth = inject(AuthService);
 
-  /**
-   * Crée le compte (Cloud Function, côté serveur) puis envoie l'email de
-   * définition du mot de passe (1ère connexion) via Firebase Auth.
-   */
-  async createUser(email: string, displayName?: string, makeAdmin = false): Promise<void> {
+  /** Crée le compte et envoie l'email de bienvenue (tout côté serveur). */
+  async createUser(email: string, displayName?: string, makeAdmin = false): Promise<{ emailError?: string }> {
     const call = httpsCallable<
       { email: string; displayName?: string; makeAdmin: boolean },
-      { uid: string; email: string }
+      { uid: string; email: string; emailError: string | null }
     >(this.functions, 'createUserAccount');
-    await call({ email, displayName, makeAdmin });
-    // Déclenche l'email "définir votre mot de passe".
-    await this.auth.resetPassword(email);
+    const res = await call({ email, displayName, makeAdmin });
+    return { emailError: res.data.emailError ?? undefined };
   }
 
   /** Renvoie l'email de définition / réinitialisation du mot de passe. */
-  resendPasswordEmail(email: string): Promise<void> {
-    return this.auth.resetPassword(email);
+  async resendPasswordEmail(email: string): Promise<void> {
+    const call = httpsCallable<{ email: string }, { ok: boolean }>(
+      this.functions,
+      'resendWelcomeEmail',
+    );
+    await call({ email });
   }
 
   async listUsers(): Promise<AdminUser[]> {

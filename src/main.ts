@@ -4,6 +4,7 @@ import { provideFirebaseApp, initializeApp, getApp } from '@angular/fire/app';
 import { provideAuth } from '@angular/fire/auth';
 import { provideFirestore } from '@angular/fire/firestore';
 import { provideFunctions } from '@angular/fire/functions';
+import { provideDatabase, getDatabase } from '@angular/fire/database';
 import { provideMessaging } from '@angular/fire/messaging';
 import { getAuth } from '@angular/fire/auth';
 import {
@@ -41,6 +42,7 @@ bootstrapApplication(AppComponent, {
       }),
     ),
     provideFunctions(() => getFunctions(undefined, 'europe-west1')),
+    provideDatabase(() => getDatabase()),
     provideMessaging(() => getMessaging()),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

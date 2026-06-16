@@ -3,12 +3,12 @@ import {
   Auth,
   authState,
   confirmPasswordReset,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   User,
   verifyPasswordResetCode,
 } from '@angular/fire/auth';
+import { Functions, httpsCallable } from '@angular/fire/functions';
 import { Observable, firstValueFrom } from 'rxjs';
 import { map, shareReplay } from 'rxjs/operators';
 
@@ -25,49 +25,46 @@ import { map, shareReplay } from 'rxjs/operators';
 export class AuthService {
   private injector = inject(EnvironmentInjector);
   private auth = inject(Auth);
+  private functions = inject(Functions);
 
-  /** 🔄 Flux de l'utilisateur connecté, zone-aware */
+  /** Flux de l'utilisateur connecté, zone-aware */
   readonly user$: Observable<User | null> = runInInjectionContext(this.injector, () =>
     authState(this.auth).pipe(shareReplay(1)),
   );
 
-  /** ✅ Simple booléen dérivé */
   readonly isLoggedIn$ = this.user$.pipe(map((u) => !!u));
 
-  /** 🔐 Connexion email / mot de passe */
   login(email: string, pass: string) {
     return runInInjectionContext(this.injector, () =>
       signInWithEmailAndPassword(this.auth, email.trim(), pass),
     );
   }
 
-  /** 🔁 Envoie l'email de (ré)initialisation du mot de passe */
-  resetPassword(email: string) {
-    return runInInjectionContext(this.injector, () =>
-      sendPasswordResetEmail(this.auth, email.trim()),
+  /** Envoie l'email de réinitialisation via la Cloud Function (Brevo). */
+  async resetPassword(email: string): Promise<void> {
+    const call = httpsCallable<{ email: string }, { ok: boolean }>(
+      this.functions,
+      'requestPasswordReset',
     );
+    await call({ email: email.trim() });
   }
 
-  /** ✔️ Vérifie un oobCode et renvoie l'email associé (page /auth/action) */
   verifyResetCode(oobCode: string): Promise<string> {
     return runInInjectionContext(this.injector, () =>
       verifyPasswordResetCode(this.auth, oobCode),
     );
   }
 
-  /** 🔑 Définit le nouveau mot de passe à partir d'un oobCode valide */
   confirmReset(oobCode: string, newPassword: string): Promise<void> {
     return runInInjectionContext(this.injector, () =>
       confirmPasswordReset(this.auth, oobCode, newPassword),
     );
   }
 
-  /** 🚪 Déconnexion */
   logout() {
     return runInInjectionContext(this.injector, () => signOut(this.auth));
   }
 
-  /** (optionnel) Récupère l'utilisateur courant une seule fois */
   async getCurrentUser(): Promise<User | null> {
     return firstValueFrom(this.user$);
   }

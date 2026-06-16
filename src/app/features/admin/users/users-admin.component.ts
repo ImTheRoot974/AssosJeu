@@ -45,8 +45,16 @@ export class UsersAdminComponent implements OnInit {
     if (!this.canCreate) return;
     const email = this.newEmail.trim();
     await this.run('Création du compte...', async () => {
-      await this.service.createUser(email, this.newDisplayName.trim() || undefined, this.newIsAdmin);
-      this.notify.success(`Compte créé. Un email pour définir le mot de passe a été envoyé à ${email}.`);
+      const { emailError } = await this.service.createUser(
+        email,
+        this.newDisplayName.trim() || undefined,
+        this.newIsAdmin,
+      );
+      if (emailError) {
+        this.notify.warning(emailError);
+      } else {
+        this.notify.success(`Compte créé. Un email pour définir le mot de passe a été envoyé à ${email}.`);
+      }
       this.newEmail = '';
       this.newDisplayName = '';
       this.newIsAdmin = false;

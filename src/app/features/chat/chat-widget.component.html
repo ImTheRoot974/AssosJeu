@@ -1,0 +1,197 @@
+<!-- Bouton flottant + badge -->
+<button
+  type="button"
+  class="chat-fab"
+  [class.is-open]="open()"
+  (click)="toggle()"
+  [matBadge]="(totalUnread$ | async) || null"
+  matBadgeColor="warn"
+  matBadgeSize="small"
+  aria-label="Messagerie"
+>
+  <mat-icon>{{ open() ? 'close' : 'chat' }}</mat-icon>
+</button>
+
+@if (open()) {
+  <section class="chat-panel" role="dialog" aria-label="Messagerie">
+    <!-- En-tête -->
+    <header class="chat-head">
+      @if (view() !== 'list') {
+        <button mat-icon-button (click)="view() === 'thread' ? backToList() : view.set('list')">
+          <mat-icon>arrow_back</mat-icon>
+        </button>
+      }
+      <span class="chat-head__title">
+        @switch (view()) {
+          @case ('list') { Messagerie }
+          @case ('new-direct') { Nouveau message }
+          @case ('new-group') { Nouveau groupe }
+          @case ('thread') {
+            @if (activeConv$ | async; as conv) {
+              <span class="thread-title">
+                {{ convTitle(conv) }}
+                @if (conv.type === 'direct') {
+                  @if (otherPresence$ | async; as p) {
+                    <small class="presence" [class.online]="p.state === 'online'">
+                      {{ p.state === 'online' ? 'en ligne' : 'hors ligne' }}
+                    </small>
+                  }
+                } @else {
+                  <small class="presence">{{ conv.participants.length }} membres</small>
+                }
+              </span>
+            }
+          }
+        }
+      </span>
+    </header>
+
+    <div class="chat-body">
+      <!-- ============ LISTE DES CONVERSATIONS ============ -->
+      @if (view() === 'list') {
+        <div class="conv-list">
+          @for (conv of conversations$ | async; track trackConv($index, conv)) {
+            <button type="button" class="conv-item" (click)="openThread(conv.id)">
+              <span class="avatar" [class.group]="conv.type === 'group'">
+                @if (conv.type === 'group') {
+                  <mat-icon>group</mat-icon>
+                } @else {
+                  {{ convInitials(conv) }}
+                }
+              </span>
+              <span class="conv-item__text">
+                <span class="conv-item__top">
+                  <span class="conv-item__name">{{ convTitle(conv) }}</span>
+                </span>
+                <span class="conv-item__last">{{ conv.lastMessage || 'Aucun message' }}</span>
+              </span>
+              @if (unreadOf(conv) > 0) {
+                <span class="conv-item__badge">{{ unreadOf(conv) }}</span>
+              }
+            </button>
+          } @empty {
+            <p class="empty">Aucune conversation pour l’instant.</p>
+          }
+        </div>
+
+        <div class="list-actions">
+          <button mat-stroked-button (click)="startNewDirect()">
+            <mat-icon>person_add</mat-icon> Message
+          </button>
+          <button mat-stroked-button (click)="startNewGroup()">
+            <mat-icon>group_add</mat-icon> Groupe
+          </button>
+        </div>
+      }
+
+      <!-- ============ FIL DE DISCUSSION ============ -->
+      @if (view() === 'thread') {
+        <div class="messages" #msgScroll>
+          @for (m of messages$ | async; track trackMsg($index, m); let last = $last) {
+            <div class="msg" [class.mine]="isMine(m)">
+              @if ((activeConv$ | async)?.type === 'group' && !isMine(m)) {
+                <span class="msg__sender">{{ senderName(activeConv$ | async, m.senderId) }}</span>
+              }
+              <span class="msg__bubble">{{ m.text }}</span>
+              @if (last && isMine(m)) {
+                <span class="msg__status">
+                  {{ isSeen(activeConv$ | async, m) ? 'Vu' : 'Envoyé' }}
+                </span>
+              }
+            </div>
+          } @empty {
+            <p class="empty">Démarrez la conversation 👋</p>
+          }
+        </div>
+
+        <form class="composer" (ngSubmit)="send()">
+          <input
+            type="text"
+            [(ngModel)]="draft"
+            name="draft"
+            placeholder="Votre message…"
+            autocomplete="off"
+          />
+          <button mat-icon-button type="submit" [disabled]="!draft.trim()">
+            <mat-icon>send</mat-icon>
+          </button>
+        </form>
+      }
+
+      <!-- ============ NOUVEAU MESSAGE (1-à-1) ============ -->
+      @if (view() === 'new-direct') {
+        <div class="picker">
+          <input
+            class="picker__search"
+            type="text"
+            [(ngModel)]="search"
+            placeholder="Rechercher un utilisateur…"
+            autocomplete="off"
+          />
+          @if (busy()) {
+            <div class="picker__loading"><mat-spinner diameter="28"></mat-spinner></div>
+          }
+          <div class="picker__list">
+            @for (u of filteredUsers(); track trackUser($index, u)) {
+              <button type="button" class="picker__item" (click)="pickDirect(u)">
+                <span class="avatar">{{ userLabel(u).charAt(0).toUpperCase() }}</span>
+                <span class="picker__name">{{ userLabel(u) }}</span>
+              </button>
+            } @empty {
+              <p class="empty">Aucun utilisateur.</p>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- ============ NOUVEAU GROUPE ============ -->
+      @if (view() === 'new-group') {
+        <div class="picker">
+          <input
+            class="picker__search"
+            type="text"
+            [(ngModel)]="groupTitle"
+            placeholder="Nom du groupe"
+            autocomplete="off"
+          />
+          @if (selectedMembers().length) {
+            <div class="chips">
+              @for (m of selectedMembers(); track trackUser($index, m)) {
+                <span class="chip" (click)="toggleMember(m)">
+                  {{ userLabel(m) }} <mat-icon>close</mat-icon>
+                </span>
+              }
+            </div>
+          }
+          <input
+            class="picker__search"
+            type="text"
+            [(ngModel)]="search"
+            placeholder="Ajouter des membres…"
+            autocomplete="off"
+          />
+          <div class="picker__list">
+            @for (u of filteredUsers(); track trackUser($index, u)) {
+              <button type="button" class="picker__item" (click)="toggleMember(u)">
+                <span class="avatar">{{ userLabel(u).charAt(0).toUpperCase() }}</span>
+                <span class="picker__name">{{ userLabel(u) }}</span>
+                <mat-icon class="picker__add">add</mat-icon>
+              </button>
+            } @empty {
+              <p class="empty">Aucun utilisateur.</p>
+            }
+          </div>
+          <button
+            mat-flat-button
+            color="primary"
+            class="picker__confirm"
+            [disabled]="!groupTitle.trim() || !selectedMembers().length || busy()"
+            (click)="confirmGroup()"
+          >
+            Créer le groupe ({{ selectedMembers().length }})
+          </button>
+        </div>
+      }
+    </div>
+  </section>
+}
