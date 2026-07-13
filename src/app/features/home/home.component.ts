@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { MaterialModule } from '../../shared/material/material.module';
 
 @Component({
   selector: 'app-home',
-  imports: [MaterialModule],
+  imports: [],
   template: `
     <section class="home">
       <h1>AssosJeu</h1>

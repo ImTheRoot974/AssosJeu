@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MaterialModule } from '../../shared/material/material.module';
 import { APP_VERSION } from '../app-version';
 import { ConnectivityService } from '../connectivity.service';
+import { AuthService } from '../../auth/auth.service';
 
 @Component({
   selector: 'app-header',
@@ -26,6 +27,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     private auth: Auth,
     private fcm: FcmService,
     private router: Router,
+    private authService: AuthService,
   ) {}
 
   ngOnInit() {
@@ -37,17 +39,17 @@ export class HeaderComponent implements OnInit, OnDestroy {
       this.avatarBroken = false;
       this.isLoggedIn = !!u;
       this.isAdmin = false;
+      if (!u) return;
 
-      if (u) {
-        await this.fcm.init();
-        // Le rôle admin est porté par un custom claim Firebase (défini côté Cloud Function).
-        try {
-          const token = await u.getIdTokenResult();
-          this.isAdmin = token.claims['admin'] === true;
-        } catch {
-          this.isAdmin = false;
-        }
+      // Rôle admin d'abord : ne pas le bloquer derrière le prompt de notifications.
+      try {
+        const token = await u.getIdTokenResult();
+        this.isAdmin = token.claims['admin'] === true;
+      } catch {
+        this.isAdmin = false;
       }
+      // Notifications en arrière-plan (fire-and-forget, échec non bloquant).
+      void this.fcm.init().catch(() => undefined);
     });
   }
 
@@ -56,7 +58,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
 
   async logout() {
-    await this.auth.signOut();
+    await this.authService.logout();
     this.router.navigateByUrl('/login');
   }
 

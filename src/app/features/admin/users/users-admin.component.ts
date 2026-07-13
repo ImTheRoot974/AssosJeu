@@ -36,7 +36,7 @@ export class UsersAdminComponent implements OnInit {
   }
 
   async refresh(): Promise<void> {
-    this.run('Chargement...', async () => {
+    await this.run('Chargement...', async () => {
       this.users.set(await this.service.listUsers());
     });
   }

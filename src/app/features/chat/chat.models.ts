@@ -30,8 +30,8 @@ export interface Message {
 
 export interface ChatableUser {
   uid: string;
-  displayName: string | null;
-  email: string | null;
+  // Résolu côté serveur (jamais null) ; l'email n'est plus exposé (PII).
+  displayName: string;
 }
 
 export type PresenceState = 'online' | 'offline';

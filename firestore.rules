@@ -21,8 +21,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['fcmTokens']);
       // Création initiale du doc par l'utilisateur lui-même (1er enregistrement
-      // de token), sinon c'est la Cloud Function qui crée le doc.
-      allow create: if isOwner(uid);
+      // de token), sinon c'est la Cloud Function qui crée le doc. Champs bornés
+      // en défense en profondeur (pas de 'admin' falsifié, etc.).
+      allow create: if isOwner(uid)
+        && request.resource.data.keys()
+             .hasOnly(['uid', 'email', 'displayName', 'photoURL', 'fcmTokens']);
       // Suppression et autres écritures : réservées au serveur.
       allow delete: if false;
     }
@@ -40,16 +43,27 @@ service cloud.firestore {
       // est lisible (le client teste son existence avant de la créer).
       allow read: if resource == null || isParticipant(resource.data.participants);
 
-      // Création : l'auteur doit faire partie des participants.
+      // Création : l'auteur doit faire partie des participants, être le créateur
+      // déclaré, et ne pas pré-remplir le résumé (géré ensuite côté serveur).
       allow create: if isSignedIn()
         && request.resource.data.participants is list
-        && request.auth.uid in request.resource.data.participants;
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.lastMessage == null
+        && request.resource.data.lastSenderId == null;
 
-      // Mise à jour côté client : uniquement ses propres compteurs de lecture.
+      // Mise à jour côté client : uniquement SES PROPRES compteurs de lecture.
+      // hasOnly ne borne que les clés de 1er niveau → on vérifie aussi que les
+      // sous-clés touchées dans unread/lastRead se limitent à l'uid appelant
+      // (sinon un participant falsifierait le « Vu » / le badge d'un autre).
       // Le résumé (lastMessage, unread des autres…) est géré par la Cloud Function.
       allow update: if isParticipant(resource.data.participants)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['unread', 'lastRead']);
+             .hasOnly(['unread', 'lastRead'])
+        && request.resource.data.unread.diff(resource.data.unread).affectedKeys()
+             .hasOnly([request.auth.uid])
+        && request.resource.data.lastRead.diff(resource.data.lastRead).affectedKeys()
+             .hasOnly([request.auth.uid]);
 
       allow delete: if false;
 

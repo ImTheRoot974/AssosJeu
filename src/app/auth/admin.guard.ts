@@ -1,18 +1,20 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { Auth } from '@angular/fire/auth';
+import { AuthService } from './auth.service';
 
 /**
  * Garde de route admin : autorise uniquement les utilisateurs portant le custom
  * claim Firebase `admin === true` (défini côté Cloud Function `setAdmin`).
- * Le claim est vérifié côté serveur sur chaque appel sensible ; ce guard ne fait
- * que masquer/protéger l'UI.
+ * Attend la restauration de la session via AuthService.user$ (sinon, au F5,
+ * currentUser est encore null et l'admin serait éjecté vers /login).
+ * Le claim est revérifié côté serveur sur chaque appel sensible ; ce guard ne
+ * fait que protéger l'UI.
  */
 export const adminGuard: CanActivateFn = async () => {
-  const auth = inject(Auth);
+  const authService = inject(AuthService);
   const router = inject(Router);
 
-  const user = auth.currentUser;
+  const user = await authService.getCurrentUser();
   if (!user) {
     return router.createUrlTree(['/login']);
   }

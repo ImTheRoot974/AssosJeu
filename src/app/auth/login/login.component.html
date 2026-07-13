@@ -43,10 +43,10 @@
       }
 
       @if (errorMessage) {
-      <p class="message error">{{ errorMessage }}</p>
+      <p class="message error" role="alert" aria-live="assertive">{{ errorMessage }}</p>
       }
       @if (successMessage) {
-      <p class="message success">{{ successMessage }}</p>
+      <p class="message success" role="status" aria-live="polite">{{ successMessage }}</p>
       }
 
       <button mat-flat-button color="primary" type="submit" [disabled]="!canSubmit || isBusy()">

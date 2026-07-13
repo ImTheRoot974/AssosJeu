@@ -109,7 +109,7 @@ export class ChatService {
         [`unread.${uid}`]: 0,
         [`lastRead.${uid}`]: serverTimestamp(),
       }),
-    ).catch(() => undefined);
+    ).catch((e) => console.error('markRead failed', e));
   }
 
   /** Récupère (ou crée) la conversation 1-à-1 avec un utilisateur. */
@@ -123,7 +123,7 @@ export class ChatService {
     if (!snap.exists()) {
       const participantInfo: Record<string, ParticipantInfo> = {
         [me.uid]: { displayName: this.nameOf(me) },
-        [other.uid]: { displayName: other.displayName || other.email || 'Utilisateur' },
+        [other.uid]: { displayName: other.displayName },
       };
       await runInInjectionContext(this.injector, () =>
         setDoc(ref, {
@@ -154,7 +154,7 @@ export class ChatService {
     };
     const unread: Record<string, number> = { [me.uid]: 0 };
     for (const m of members) {
-      participantInfo[m.uid] = { displayName: m.displayName || m.email || 'Utilisateur' };
+      participantInfo[m.uid] = { displayName: m.displayName };
       unread[m.uid] = 0;
     }
 

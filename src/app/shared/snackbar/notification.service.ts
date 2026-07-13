@@ -6,7 +6,8 @@ import { ERROR_RULES, ErrorRule } from '../errors/error-rules';
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private snack = inject(MatSnackBar);
-  constructor(@Optional() @Inject(ERROR_RULES) private rules: ErrorRule[] | null) {}
+  // multi:true → l'injection produit un tableau de tableaux (aplati au besoin).
+  constructor(@Optional() @Inject(ERROR_RULES) private rules: ErrorRule[][] | null) {}
 
   private open(message: string, kind: SnackKind, cfg?: MatSnackBarConfig) {
     return this.snack.openFromComponent(SnackbarComponent, {

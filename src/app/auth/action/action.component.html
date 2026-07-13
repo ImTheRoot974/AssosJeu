@@ -67,17 +67,17 @@
       }
 
       @case ('done') {
-        <p class="message success">Mot de passe défini ! Tu peux maintenant te connecter.</p>
+        <p class="message success" role="status" aria-live="polite">Mot de passe défini ! Tu peux maintenant te connecter.</p>
         <button mat-flat-button color="primary" (click)="goToLogin()">Se connecter</button>
       }
 
       @case ('error') {
-        <p class="message error">{{ errorMessage() }}</p>
+        <p class="message error" role="alert" aria-live="assertive">{{ errorMessage() }}</p>
         <button mat-stroked-button (click)="goToLogin()">Retour à la connexion</button>
       }
 
       @case ('unsupported') {
-        <p class="message error">Lien non reconnu.</p>
+        <p class="message error" role="alert" aria-live="assertive">Lien non reconnu.</p>
         <button mat-stroked-button (click)="goToLogin()">Retour à la connexion</button>
       }
     }

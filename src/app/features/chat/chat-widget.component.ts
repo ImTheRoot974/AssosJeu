@@ -11,7 +11,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Observable, of } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { switchMap, tap, shareReplay } from 'rxjs/operators';
 import { MaterialModule } from '../../shared/material/material.module';
 import { NotificationService } from '../../shared/snackbar/notification.service';
 import { ChatService } from './chat.service';
@@ -42,18 +42,28 @@ export class ChatWidgetComponent {
   // Composition de message / formulaires
   draft = '';
   groupTitle = '';
-  search = '';
+  readonly search = signal('');
   readonly allUsers = signal<ChatableUser[]>([]);
   readonly selectedMembers = signal<ChatableUser[]>([]);
 
   readonly conversations$ = this.chat.conversations$;
   readonly totalUnread$ = this.chat.totalUnread$;
 
+  // shareReplay : un seul listener Firestore partagé par toutes les consommations
+  // du template (l'en-tête + chaque | async dans la boucle des messages).
   readonly activeConv$: Observable<Conversation | undefined> = toObservable(this.activeConvId).pipe(
     switchMap((id) => (id ? this.chat.conversation$(id) : of(undefined))),
+    shareReplay({ bufferSize: 1, refCount: true }),
   );
   readonly messages$: Observable<Message[]> = toObservable(this.activeConvId).pipe(
     switchMap((id) => (id ? this.chat.messages$(id) : of([] as Message[]))),
+    // Marque comme lu à chaque arrivée de message tant que le fil est ouvert
+    // (sinon les messages reçus pendant la lecture laissent le badge non nul).
+    tap((msgs) => {
+      const id = this.activeConvId();
+      if (id && msgs.length) void this.chat.markRead(id);
+    }),
+    shareReplay({ bufferSize: 1, refCount: true }),
   );
   readonly otherPresence$: Observable<Presence | null> = this.activeConv$.pipe(
     switchMap((conv) => {
@@ -63,15 +73,12 @@ export class ChatWidgetComponent {
   );
 
   readonly filteredUsers = computed(() => {
-    const term = this.search.trim().toLowerCase();
+    const term = this.search().trim().toLowerCase();
     const sel = new Set(this.selectedMembers().map((m) => m.uid));
     return this.allUsers().filter((u) => {
       if (sel.has(u.uid)) return false;
       if (!term) return true;
-      return (
-        (u.displayName ?? '').toLowerCase().includes(term) ||
-        (u.email ?? '').toLowerCase().includes(term)
-      );
+      return u.displayName.toLowerCase().includes(term);
     });
   });
 
@@ -103,13 +110,13 @@ export class ChatWidgetComponent {
 
   async startNewDirect(): Promise<void> {
     this.view.set('new-direct');
-    this.search = '';
+    this.search.set('');
     await this.loadUsers();
   }
 
   async startNewGroup(): Promise<void> {
     this.view.set('new-group');
-    this.search = '';
+    this.search.set('');
     this.groupTitle = '';
     this.selectedMembers.set([]);
     await this.loadUsers();
@@ -222,7 +229,7 @@ export class ChatWidgetComponent {
   }
 
   userLabel(u: ChatableUser): string {
-    return u.displayName || u.email || 'Utilisateur';
+    return u.displayName;
   }
 
   trackConv = (_: number, c: Conversation) => c.id;

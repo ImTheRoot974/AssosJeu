@@ -4,8 +4,15 @@
       ".read": "auth != null",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['state', 'lastChanged'])"
+        ".validate": "newData.hasChildren(['state', 'lastChanged'])",
+        "state": { ".validate": "newData.isString()" },
+        "lastChanged": { ".validate": "newData.isNumber() || newData.val() == now" },
+        "$other": { ".validate": false }
       }
+    },
+    "$rest": {
+      ".read": false,
+      ".write": false
     }
   }
 }

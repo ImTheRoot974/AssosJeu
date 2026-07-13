@@ -11,6 +11,7 @@ import {
 import { Functions, httpsCallable } from '@angular/fire/functions';
 import { Observable, firstValueFrom } from 'rxjs';
 import { map, shareReplay } from 'rxjs/operators';
+import { PresenceService } from '../features/chat/presence.service';
 
 /**
  * Authentification AssosJeu.
@@ -26,6 +27,7 @@ export class AuthService {
   private injector = inject(EnvironmentInjector);
   private auth = inject(Auth);
   private functions = inject(Functions);
+  private presence = inject(PresenceService);
 
   /** Flux de l'utilisateur connecté, zone-aware */
   readonly user$: Observable<User | null> = runInInjectionContext(this.injector, () =>
@@ -61,8 +63,10 @@ export class AuthService {
     );
   }
 
-  logout() {
-    return runInInjectionContext(this.injector, () => signOut(this.auth));
+  async logout(): Promise<void> {
+    // Repasse hors-ligne AVANT signOut (l'écriture RTDB exige encore l'auth).
+    await this.presence.goOffline().catch(() => undefined);
+    await runInInjectionContext(this.injector, () => signOut(this.auth));
   }
 
   async getCurrentUser(): Promise<User | null> {

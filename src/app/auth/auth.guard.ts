@@ -1,21 +1,17 @@
-import { Injectable, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
-import { Auth, authState, User } from '@angular/fire/auth';
-import { firstValueFrom } from 'rxjs';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService } from './auth.service';
 
-@Injectable({ providedIn: 'root' })
-export class AuthGuard implements CanActivate {
-  private injector = inject(EnvironmentInjector);
-  private auth = inject(Auth);
-  private router = inject(Router);
+/**
+ * Garde d'authentification. Attend la restauration de la session (authState)
+ * avant de décider, via le flux partagé AuthService.user$.
+ */
+export const authGuard: CanActivateFn = async (_route, state) => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
 
-  async canActivate(_route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean | UrlTree> {
-    // ✅ Exécute dans un contexte d’injection Angular (évite les warnings)
-    const user: User | null = await runInInjectionContext(this.injector, async () =>
-      firstValueFrom(authState(this.auth))
-    );
-
-    // 🔐 Si pas d’utilisateur → redirection vers /login
-    return user ? true : this.router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
-  }
-}
+  const user = await authService.getCurrentUser();
+  return user
+    ? true
+    : router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
+};

@@ -124,7 +124,8 @@
           <input
             class="picker__search"
             type="text"
-            [(ngModel)]="search"
+            [ngModel]="search()"
+            (ngModelChange)="search.set($event)"
             placeholder="Rechercher un utilisateur…"
             autocomplete="off"
           />
@@ -157,16 +158,22 @@
           @if (selectedMembers().length) {
             <div class="chips">
               @for (m of selectedMembers(); track trackUser($index, m)) {
-                <span class="chip" (click)="toggleMember(m)">
+                <button
+                  type="button"
+                  class="chip"
+                  (click)="toggleMember(m)"
+                  [attr.aria-label]="'Retirer ' + userLabel(m)"
+                >
                   {{ userLabel(m) }} <mat-icon>close</mat-icon>
-                </span>
+                </button>
               }
             </div>
           }
           <input
             class="picker__search"
             type="text"
-            [(ngModel)]="search"
+            [ngModel]="search()"
+            (ngModelChange)="search.set($event)"
             placeholder="Ajouter des membres…"
             autocomplete="off"
           />

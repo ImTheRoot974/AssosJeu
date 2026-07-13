@@ -48,6 +48,52 @@ function normalizeEmail(email: unknown): string {
   return value;
 }
 
+/** Échappe les entités HTML avant interpolation dans un email. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Récupère TOUS les comptes Auth (pagine au-delà de 1000). */
+async function listAllAuthUsers(): Promise<admin.auth.UserRecord[]> {
+  const all: admin.auth.UserRecord[] = [];
+  let pageToken: string | undefined;
+  do {
+    const res = await admin.auth().listUsers(1000, pageToken);
+    all.push(...res.users);
+    pageToken = res.pageToken;
+  } while (pageToken);
+  return all;
+}
+
+/**
+ * Limiteur de débit simple (fenêtre glissante) via Firestore. Renvoie false si
+ * la limite est atteinte. Tolérant : en cas d'erreur transaction, autorise.
+ */
+async function withinRateLimit(key: string, maxPerWindow: number, windowMs: number): Promise<boolean> {
+  const ref = db.collection('rateLimits').doc(key);
+  try {
+    return await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const now = Date.now();
+      const data = snap.exists ? (snap.data() as { count: number; windowStart: number }) : null;
+      if (data && now - data.windowStart < windowMs) {
+        if (data.count >= maxPerWindow) return false;
+        tx.update(ref, { count: FieldValue.increment(1) });
+      } else {
+        tx.set(ref, { count: 1, windowStart: now });
+      }
+      return true;
+    });
+  } catch {
+    return true;
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Envoi d'email via Brevo SMTP                                              */
 /* -------------------------------------------------------------------------- */
@@ -89,7 +135,7 @@ function buildEmailHtml(opts: {
               </tr>
             </table>
             <p style="margin:0;color:#9e9e9e;font-size:13px;line-height:1.5;">
-              Ce lien est valable <strong>24 heures</strong>.<br>${opts.disclaimer}
+              Ce lien est valable <strong>1 heure</strong>.<br>${opts.disclaimer}
             </p>
           </td>
         </tr>
@@ -111,6 +157,8 @@ async function generateActionLink(email: string): Promise<string> {
   return `${PUBLIC_APP_URL}/auth/action?mode=resetPassword&oobCode=${encodeURIComponent(oobCode)}`;
 }
 
+const MAIL_FROM = '"AssosJeu" <assosjeu@gmail.com>';
+
 function createTransporter() {
   return nodemailer.createTransport({
     host: 'smtp-relay.brevo.com',
@@ -120,42 +168,43 @@ function createTransporter() {
   });
 }
 
-async function sendWelcomeEmail(email: string, displayName: string | undefined): Promise<void> {
+/** Envoi mutualisé d'un email « action » (bienvenue / reset) avec lien Firebase. */
+async function sendActionEmail(
+  email: string,
+  subject: string,
+  opts: { title: string; intro: string; buttonText: string; disclaimer: string },
+): Promise<void> {
   const actionLink = await generateActionLink(email);
-  const name = displayName || email;
   await createTransporter().sendMail({
-    from: '"AssosJeu" <assosjeu@gmail.com>',
+    from: MAIL_FROM,
     to: email,
-    subject: 'Bienvenue sur AssosJeu – Définissez votre mot de passe',
-    html: buildEmailHtml({
-      actionLink,
-      title: `Bienvenue, ${name} !`,
-      intro:
-        'Votre compte a été créé par un administrateur.<br>' +
-        'Cliquez sur le bouton ci-dessous pour <strong>définir votre mot de passe</strong> et accéder à l’application.',
-      buttonText: 'Définir mon mot de passe',
-      disclaimer: 'Si vous n’êtes pas à l’origine de cette demande, ignorez cet email.',
-    }),
+    subject,
+    html: buildEmailHtml({ actionLink, ...opts }),
+  });
+}
+
+async function sendWelcomeEmail(email: string, displayName: string | undefined): Promise<void> {
+  const name = escapeHtml(displayName || email);
+  await sendActionEmail(email, 'Bienvenue sur AssosJeu – Définissez votre mot de passe', {
+    title: `Bienvenue, ${name} !`,
+    intro:
+      'Votre compte a été créé par un administrateur.<br>' +
+      'Cliquez sur le bouton ci-dessous pour <strong>définir votre mot de passe</strong> et accéder à l’application.',
+    buttonText: 'Définir mon mot de passe',
+    disclaimer: 'Si vous n’êtes pas à l’origine de cette demande, ignorez cet email.',
   });
   logger.info('sendWelcomeEmail sent', { email });
 }
 
 async function sendResetEmail(email: string): Promise<void> {
-  const actionLink = await generateActionLink(email);
-  await createTransporter().sendMail({
-    from: '"AssosJeu" <assosjeu@gmail.com>',
-    to: email,
-    subject: 'Réinitialisation de votre mot de passe AssosJeu',
-    html: buildEmailHtml({
-      actionLink,
-      title: 'Réinitialisation de mot de passe',
-      intro:
-        'Vous avez demandé à réinitialiser le mot de passe associé à ce compte.<br>' +
-        'Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe.',
-      buttonText: 'Réinitialiser mon mot de passe',
-      disclaimer:
-        'Si vous n’êtes pas à l’origine de cette demande, ignorez cet email — votre mot de passe ne sera pas modifié.',
-    }),
+  await sendActionEmail(email, 'Réinitialisation de votre mot de passe AssosJeu', {
+    title: 'Réinitialisation de mot de passe',
+    intro:
+      'Vous avez demandé à réinitialiser le mot de passe associé à ce compte.<br>' +
+      'Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe.',
+    buttonText: 'Réinitialiser mon mot de passe',
+    disclaimer:
+      'Si vous n’êtes pas à l’origine de cette demande, ignorez cet email — votre mot de passe ne sera pas modifié.',
   });
   logger.info('sendResetEmail sent', { email });
 }
@@ -185,20 +234,27 @@ export const createUserAccount = onCall(
       throw new HttpsError('internal', 'Création du compte impossible.');
     }
 
-    if (makeAdmin) {
-      await admin.auth().setCustomUserClaims(userRecord.uid, { admin: true });
+    // Étapes post-création : en cas d'échec, rollback pour éviter un compte
+    // Auth orphelin (sans claims/doc, sur lequel un retry renverrait already-exists).
+    try {
+      if (makeAdmin) {
+        await admin.auth().setCustomUserClaims(userRecord.uid, { admin: true });
+      }
+      await db.collection('users').doc(userRecord.uid).set(
+        {
+          uid: userRecord.uid,
+          email,
+          displayName: displayName ?? null,
+          admin: makeAdmin,
+          createdAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
+    } catch (e) {
+      logger.error('createUserAccount post-create failed, rollback', { uid: userRecord.uid, error: e });
+      await admin.auth().deleteUser(userRecord.uid).catch(() => undefined);
+      throw new HttpsError('internal', 'Création du compte impossible.');
     }
-
-    await db.collection('users').doc(userRecord.uid).set(
-      {
-        uid: userRecord.uid,
-        email,
-        displayName: displayName ?? null,
-        admin: makeAdmin,
-        createdAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
 
     // Envoie l'email de bienvenue via Brevo. Le compte est créé même si l'envoi échoue.
     let emailError: string | null = null;
@@ -221,7 +277,7 @@ export const resendWelcomeEmail = onCall(
     assertAdmin(request);
     const email = normalizeEmail(request.data?.email);
     try {
-      // Récupère le displayName depuis Firestore pour personnaliser l'email.
+      // Récupère le displayName depuis Firebase Auth pour personnaliser l'email.
       const user = await admin.auth().getUserByEmail(email);
       await sendWelcomeEmail(email, user.displayName ?? undefined);
     } catch (e: unknown) {
@@ -242,6 +298,12 @@ export const requestPasswordReset = onCall(
   { region: REGION, secrets: [SMTP_LOGIN, SMTP_PASSWORD] },
   async (request) => {
     const email = normalizeEmail(request.data?.email);
+    // Anti-bombardement : max 3 envois / heure / email (protège aussi le quota Brevo).
+    const allowed = await withinRateLimit(`pwreset_${email}`, 3, 60 * 60 * 1000);
+    if (!allowed) {
+      logger.warn('requestPasswordReset throttled', { email });
+      return { ok: true };
+    }
     try {
       await sendResetEmail(email);
     } catch (e: unknown) {
@@ -255,9 +317,9 @@ export const requestPasswordReset = onCall(
 /** Liste les comptes pour le panel admin. */
 export const listUserAccounts = onCall({ region: REGION }, async (request) => {
   assertAdmin(request);
-  const result = await admin.auth().listUsers(1000);
+  const users = await listAllAuthUsers();
   return {
-    users: result.users.map((u) => ({
+    users: users.map((u) => ({
       uid: u.uid,
       email: u.email ?? null,
       displayName: u.displayName ?? null,
@@ -271,26 +333,41 @@ export const listUserAccounts = onCall({ region: REGION }, async (request) => {
 
 /** Active / révoque le rôle admin d'un utilisateur. */
 export const setAdmin = onCall({ region: REGION }, async (request) => {
-  assertAdmin(request);
+  const callerUid = assertAdmin(request);
   const uid = request.data?.uid;
   const value = request.data?.admin === true;
   if (typeof uid !== 'string' || !uid) {
     throw new HttpsError('invalid-argument', 'uid manquant.');
   }
+  if (uid === callerUid && !value) {
+    throw new HttpsError('failed-precondition', 'Tu ne peux pas retirer ton propre rôle admin.');
+  }
   await admin.auth().setCustomUserClaims(uid, { admin: value });
   await db.collection('users').doc(uid).set({ admin: value }, { merge: true });
+  // Une rétrogradation ne prend effet qu'après révocation (le claim admin reste
+  // sinon dans l'ID token courant jusqu'à ~1 h).
+  if (!value) {
+    await admin.auth().revokeRefreshTokens(uid);
+  }
   return { uid, admin: value };
 });
 
 /** Active / désactive (bloque) un compte. */
 export const setUserDisabled = onCall({ region: REGION }, async (request) => {
-  assertAdmin(request);
+  const callerUid = assertAdmin(request);
   const uid = request.data?.uid;
   const disabled = request.data?.disabled === true;
   if (typeof uid !== 'string' || !uid) {
     throw new HttpsError('invalid-argument', 'uid manquant.');
   }
+  if (uid === callerUid && disabled) {
+    throw new HttpsError('failed-precondition', 'Tu ne peux pas désactiver ton propre compte.');
+  }
   await admin.auth().updateUser(uid, { disabled });
+  // Coupe immédiatement les sessions existantes (sinon l'ID token reste valide ~1 h).
+  if (disabled) {
+    await admin.auth().revokeRefreshTokens(uid);
+  }
   return { uid, disabled };
 });
 
@@ -322,16 +399,27 @@ async function sendPushToUser(uid: string, title: string, body: string, route = 
 
   const result = await getMessaging().sendEachForMulticast({
     tokens,
-    data: { title, body, route, link, icon: '/icons/icon-192x192.png' },
+    data: { title, body, route, link, icon: '/assets/icons/icon-192.png' },
     webpush: { headers: { Urgency: 'high' }, fcmOptions: { link } },
     android: { priority: 'high' },
   });
 
-  const invalidTokens = result.responses
-    .map((response, index) => (response.success ? null : tokens[index]))
+  // Ne retire QUE les tokens définitivement morts — pas les erreurs transitoires
+  // (réseau, quota…), sinon un incident FCM viderait tous les tokens valides.
+  const DEAD_TOKEN_CODES = [
+    'messaging/registration-token-not-registered',
+    'messaging/invalid-registration-token',
+    'messaging/invalid-argument',
+  ];
+  const deadTokens = result.responses
+    .map((response, index) =>
+      !response.success && DEAD_TOKEN_CODES.includes(response.error?.code ?? '')
+        ? tokens[index]
+        : null,
+    )
     .filter((token): token is string => !!token);
-  if (invalidTokens.length) {
-    await userRef.update({ fcmTokens: FieldValue.arrayRemove(...invalidTokens) });
+  if (deadTokens.length) {
+    await userRef.update({ fcmTokens: FieldValue.arrayRemove(...deadTokens) });
   }
 }
 
@@ -354,19 +442,18 @@ export const sendTestNotification = onCall({ region: REGION }, async (request) =
 
 /**
  * Liste les comptes pouvant être contactés (pour démarrer une conversation).
- * Accessible à tout utilisateur authentifié. Renvoie une version épurée
- * (jamais les tokens FCM ni les claims), en excluant l'appelant.
+ * Accessible à tout utilisateur authentifié. On ne renvoie PAS l'email (PII) :
+ * seulement uid + displayName déjà résolu côté serveur, en excluant l'appelant.
  */
 export const listChatableUsers = onCall({ region: REGION }, async (request) => {
   const callerUid = assertAuth(request);
-  const result = await admin.auth().listUsers(1000);
+  const users = await listAllAuthUsers();
   return {
-    users: result.users
+    users: users
       .filter((u) => u.uid !== callerUid && !u.disabled)
       .map((u) => ({
         uid: u.uid,
-        displayName: u.displayName ?? null,
-        email: u.email ?? null,
+        displayName: u.displayName || u.email?.split('@')[0] || 'Utilisateur',
       })),
   };
 });
@@ -395,7 +482,6 @@ export const onMessageCreated = onDocumentCreated(
       participants?: string[];
       type?: string;
       title?: string;
-      participantInfo?: Record<string, { displayName?: string | null }>;
     };
     const participants = conv.participants ?? [];
     const recipients = participants.filter((uid) => uid !== senderId);
@@ -411,8 +497,15 @@ export const onMessageCreated = onDocumentCreated(
     }
     await convRef.update(update);
 
-    // 2) Notification push à chaque destinataire.
-    const senderName = conv.participantInfo?.[senderId]?.displayName || 'Nouveau message';
+    // 2) Notification push à chaque destinataire. Le nom d'expéditeur est résolu
+    // via Auth (autorité serveur) pour éviter l'usurpation via participantInfo.
+    let senderName = 'Nouveau message';
+    try {
+      const sender = await admin.auth().getUser(senderId);
+      senderName = sender.displayName || sender.email?.split('@')[0] || senderName;
+    } catch {
+      /* garde le libellé par défaut */
+    }
     const isGroup = conv.type === 'group';
     const title = isGroup ? conv.title || 'Discussion de groupe' : senderName;
     const body = isGroup ? `${senderName}: ${text}` : text;

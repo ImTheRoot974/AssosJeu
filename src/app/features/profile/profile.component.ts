@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { Auth, User } from '@angular/fire/auth';
-import { MaterialModule } from '../../shared/material/material.module';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { AuthService } from '../../auth/auth.service';
+import { NotificationService } from '../../shared/snackbar/notification.service';
 import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-profile',
-  imports: [MaterialModule],
+  imports: [MatButtonModule],
   template: `
     <section class="profile">
       <h1>Mon profil</h1>
@@ -33,19 +34,20 @@ import { Router } from '@angular/router';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ProfileComponent implements OnInit {
-  private auth = inject(Auth);
+export class ProfileComponent {
   private authService = inject(AuthService);
+  private notify = inject(NotificationService);
   private router = inject(Router);
 
-  user = signal<User | null>(null);
-
-  ngOnInit(): void {
-    this.user.set(this.auth.currentUser);
-  }
+  readonly user = toSignal(this.authService.user$, { initialValue: null });
 
   async logout(): Promise<void> {
-    await this.authService.logout();
+    try {
+      await this.authService.logout();
+    } catch (e) {
+      this.notify.fromError(e, 'Déconnexion impossible.');
+      return;
+    }
     this.router.navigateByUrl('/login');
   }
 }

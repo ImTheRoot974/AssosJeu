@@ -16,25 +16,22 @@ import { environment } from '../../../environments/environment';
 @Injectable({ providedIn: 'root' })
 export class FcmService {
   private injector = inject(EnvironmentInjector);
-  private messaging = inject(Messaging);
   private auth = inject(Auth);
   private db = inject(Firestore);
   private snack = inject(MatSnackBar);
   private router = inject(Router);
   private zone = inject(NgZone);
 
-  private initialized = false;
+  private initializedUid?: string;
   private swMessageBound = false;
   private messageUnsub?: () => void;
 
   async init(): Promise<void> {
-    if (this.initialized) return;
-    this.initialized = true;
-
     // Ecoute des clics de notification relayes par le service worker FCM.
     this.bindServiceWorkerMessages();
 
-    // 1) Support navigateur.
+    // 1) Support navigateur. getMessaging() n'est résolu qu'APRÈS ce garde : sur
+    // un navigateur sans serviceWorker, l'injecter planterait à la construction.
     const supported = await runInInjectionContext(this.injector, () => isSupported());
     if (!supported) {
       console.warn('FCM non supporte sur ce navigateur.');
@@ -63,10 +60,17 @@ export class FcmService {
     );
     const uid = user?.uid;
     if (!uid) return;
+    // Garde par-utilisateur : ré-enregistre le token si le compte a changé
+    // (appareil partagé), au lieu de sortir définitivement après le 1er login.
+    if (this.initializedUid === uid) return;
+    this.initializedUid = uid;
+
+    // Instance Messaging résolue paresseusement (après le garde isSupported).
+    const messaging = runInInjectionContext(this.injector, () => inject(Messaging));
 
     // 5) Token FCM.
     const token = await runInInjectionContext(this.injector, () =>
-      getToken(this.messaging, {
+      getToken(messaging, {
         vapidKey: environment.firebase.vapidKey,
         serviceWorkerRegistration: swReg,
       }),
@@ -96,7 +100,7 @@ export class FcmService {
     // 7) Ecoute foreground.
     this.messageUnsub?.();
     this.messageUnsub = runInInjectionContext(this.injector, () => {
-      return onMessage(this.messaging, (payload) => {
+      return onMessage(messaging, (payload) => {
         const title = payload.notification?.title || 'Notification AssosJeu';
         const body = payload.notification?.body || '';
         const ref = this.snack.open(body ? `${title} - ${body}` : title, 'Ouvrir', {
